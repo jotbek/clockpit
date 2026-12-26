@@ -23,7 +23,7 @@ class SimulatorStopped(BaseException):
 
 class SimulatorRuntime:
     def __init__(self, source=None, quiet=False):
-        self.source = Path(source or Path(__file__).resolve().parents[1] / 'main.py')
+        self.source = Path(source or Path(__file__).resolve().parents[1] / 'clockpit.py')
         self.quiet = quiet
         self.condition = threading.Condition()
         self.ready = threading.Event()
@@ -31,7 +31,7 @@ class SimulatorRuntime:
         self.error = None
         self.worker = None
         self.app = None
-        self.module_count = 15
+        self.module_count = 16
         self.commands = deque()
         self.serial = 0
         self.acknowledged = 0

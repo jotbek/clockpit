@@ -1,6 +1,6 @@
 # Clockpit
 
-Digital clock and 14 animations for a **16x16 RGB NeoPixel matrix**, running on **Raspberry Pi Pico W / Pico 2 W + MicroPython**. Includes a desktop simulator.
+Digital clock, 14 animations and a network address display for a **16x16 RGB NeoPixel matrix**, running on **Raspberry Pi Pico W / Pico 2 W + MicroPython**. Includes a desktop simulator.
 
 ## Desktop simulator
 
@@ -23,7 +23,7 @@ Select an animation from the list or use **Up / Down / Mode**. Speed ranges from
 | Pico supply | VSYS | 39 | +5 V after the main switch |
 | Common ground | GND | 28 | Supply negative and matrix GND |
 
-The button assignments match [main.py](main.py): `plusButton = Pin(13, ...)`, `minusButton = Pin(9, ...)`, and `modeButton = Pin(5, ...)`. All three use `Pin.IN` / `Pin.PULL_UP`; pressing a button shorts its input to GND. GPIO numbers differ from physical header pin numbers. These header connections are the same on Pico W and Pico 2 W.
+The button assignments match [clockpit.py](clockpit.py): `plusButton = Pin(13, ...)`, `minusButton = Pin(9, ...)`, and `modeButton = Pin(5, ...)`. All three use `Pin.IN` / `Pin.PULL_UP`; pressing a button shorts its input to GND. GPIO numbers differ from physical header pin numbers. These header connections are the same on Pico W and Pico 2 W.
 
 Two English diagrams show the same firmware connections and a main switch that powers both the Pico and matrix. Each diagram includes physical pin numbers and a connection reference.
 
@@ -60,19 +60,29 @@ Open the `.3mf` **as a complete project** to retain its settings. [Printing and 
 3. Copy this layout to the Pico filesystem, preserving package `__init__.py` files:
 
    ```text
-   /main.py
+   /main.py        protected launcher
+   /clockpit.py    application and controls
    /secrets.py
    /core/          all .py files
    /animations/    all .py files
+   /web/index.html local web panel
    ```
 
 4. Reset the board. `main.py` starts automatically.
 
-**VS Code / MicroPico:** use **Upload Project** with this repository opened as the project folder. [Project settings](.vscode/settings.json) upload only `.py` files and exclude tests, simulator, tools, docs, enclosure models and caches. `secrets.py` is uploaded but stays ignored by Git. Existing unwanted files on the board need a one-time manual cleanup; upload filters do not remove them.
+**VS Code / MicroPico:** use **Upload Project** with this repository opened as the project folder. [Project settings](.vscode/settings.json) upload `.py` and `.html` files and exclude tests, simulator, tools, docs, enclosure models and caches. `secrets.py` is uploaded but stays ignored by Git. Existing unwanted files on the board need a one-time manual cleanup; upload filters do not remove them.
 
-Defaults: **125 MHz**, brightness **96/255**, display **16x16**. Edit display/brightness settings in [main.py](main.py). Overclocking is disabled in [core/init.py](core/init.py): `OVERCLOCK_ENABLED = False`; the optional `overclock_freq` is 250 MHz.
+Defaults: **125 MHz**, brightness **96/255**, display **16x16**. Edit display/brightness settings in [clockpit.py](clockpit.py). Overclocking is disabled in [core/init.py](core/init.py): `OVERCLOCK_ENABLED = False`; the optional `overclock_freq` is 250 MHz.
 
-Startup synchronizes the RTC through NTP, then disables Wi-Fi. If synchronization fails, the application uses the current RTC. The clock displays Polish local time, including daylight saving time. Keep `simulator/`, `tests/`, `docs/` and desktop tools off the board.
+Startup synchronizes the RTC through NTP, then disables Wi-Fi unless the optional web panel is enabled. If synchronization fails, the application uses the current RTC. The clock displays Polish local time, including daylight saving time. Keep `simulator/`, `tests/`, `docs/` and desktop tools off the board.
+
+## Local web panel
+
+![Clockpit web panel desktop preview](docs/web-panel/controls.png)
+
+The optional English web panel selects animations, changes brightness and mode, shows FPS/free heap, and uploads Python files with backup/restore and a recovery mode. Enable it by adding a strong `web_password` to your ignored `secrets.py`; without one, Wi-Fi still turns off after NTP.
+
+[Setup, updates and recovery](docs/web-panel.md). The first installation requires USB and the complete firmware layout above. For a desktop-only preview, run `python tools/panel_preview.py` and open <http://127.0.0.1:8765> (demo password: `clockpit-preview`). Uploaded demo files are temporary and never executed.
 
 ## Controls
 
@@ -107,6 +117,7 @@ Listed in selection order; names link to source files. GIF previews loop automat
 | [Santa Tree](animations/mod_santatree_16x16.py) | Tree with sparkling lights | ![Santa Tree](docs/animations/Santree.gif) |
 | [Mandelbrot](animations/mod_mandelbrot.py) | Boundary-following fractal zoom | ![Mandelbrot](docs/animations/Mandelbrot.gif) |
 | [Day Cycle](animations/mod_daycycle.py) | Local-time sky, travelling sun, twilight, moon and stars | ![Day Cycle](docs/animations/DayCycle.gif) |
+| [Network Address](animations/mod_networkaddress.py) | Last module: scrolling panel URL, or Wi-Fi/panel status | ![Network Address](docs/animations/NetworkAddress.gif) |
 
 Day Cycle follows Polish local time. Its fixed sunrise/sunset hours default to **06:00 / 18:00**; edit `SUNRISE` / `SUNSET` in the module (seconds since midnight).
 
@@ -117,9 +128,9 @@ python -m unittest discover -s tests -v
 ```
 
 - Serial logs: firmware/reset cause, active module, CPU clock, heap, FPS and frame preparation time.
-- `DEBUG_STATS = False` in `main.py` disables periodic logs; memory maintenance still runs every 30 seconds.
+- `DEBUG_STATS = False` in `clockpit.py` disables periodic logs; memory maintenance still runs every 30 seconds.
 - Runtime exceptions save a traceback and module/stage context to `/clockpit-crash.log`.
-- Optional watchdog: set `WATCHDOG_TIMEOUT_MS = 8000` in `main.py`. Default is `0` (disabled); once enabled, stopping at the REPL also triggers a reset.
+- Optional watchdog: set `WATCHDOG_TIMEOUT_MS = 8000` in `clockpit.py`. Default is `0` (disabled); once enabled, stopping at the REPL also triggers a reset.
 
 [Development, animation API and profiling](docs/development.md) · [Stability audit and 8-hour Pico test](docs/stability-review.md)
 

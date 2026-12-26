@@ -60,7 +60,7 @@ def set_cpu_frequency():
     print('CPU frequency:', machine.freq()/1000000, 'Mhz')
 
 
-def run():
+def run(keep_wifi=False):
     set_cpu_frequency()
     try:
         connect()       
@@ -70,9 +70,10 @@ def run():
         print('Continuing with the current RTC; network time is not synchronized.')
         return False
     finally:
-        # No network traffic is needed after startup; release Wi-Fi resources.
-        try:
-            network.WLAN(network.STA_IF).active(False)
-        except Exception as e:
-            print('Could not disable Wi-Fi:', e)
+        # The optional web panel needs Wi-Fi after the NTP synchronisation.
+        if not keep_wifi:
+            try:
+                network.WLAN(network.STA_IF).active(False)
+            except Exception as e:
+                print('Could not disable Wi-Fi:', e)
     return True

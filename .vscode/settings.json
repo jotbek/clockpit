@@ -1,7 +1,7 @@
 {
     "micropico.syncFolder": "",
     "micropico.syncAllFileTypes": false,
-    "micropico.syncFileTypes": ["py"],
+    "micropico.syncFileTypes": ["py", "html"],
     "micropico.pyIgnore": [
         "**/.picowgo",
         "**/.micropico",

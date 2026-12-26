@@ -13,7 +13,7 @@ PERIOD = 1 << 30
 
 
 def diagnostics_namespace():
-    source = Path(__file__).resolve().parents[1] / 'main.py'
+    source = Path(__file__).resolve().parents[1] / 'clockpit.py'
     tree = ast.parse(source.read_text(encoding='utf-8'))
     names = {'print_system_info', 'print_log', 'reset_stats', 'run'}
     tree.body = [node for node in tree.body
@@ -28,6 +28,7 @@ def diagnostics_namespace():
         'machine': types.SimpleNamespace(freq=Mock(return_value=250000000)),
         'sys': sys,
         'health': None,
+        'web_manager': None,
     }
     exec(compile(tree, str(source), 'exec'), namespace)
     return namespace

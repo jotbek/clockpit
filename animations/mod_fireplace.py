@@ -100,7 +100,7 @@ class Fireplace:
                 neighbour = right
                 if flow < 0:
                     neighbour = left
-                    flow = -flow
+                    flow = 0 - flow  # Older Viper compilers lack unary negation.
                 rising = (int(old[x * height + below]) * (256 - flow)
                           + int(old[neighbour * height + below]) * flow) >> 8
                 mixed = (rising * 6 + int(old[left * height + below])

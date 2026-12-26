@@ -1,6 +1,6 @@
 # Hardware wiring
 
-The diagrams describe a 5 V RGB NeoPixel 16×16 matrix, three normally open momentary buttons, and a latching main power switch. They use the current GPIO assignments in `main.py` and apply to the Pico W and Pico 2 W header layout.
+The diagrams describe a 5 V RGB NeoPixel 16×16 matrix, three normally open momentary buttons, and a latching main power switch. They use the current GPIO assignments in `clockpit.py` and apply to the Pico W and Pico 2 W header layout.
 
 ## Diagrams
 
@@ -13,7 +13,7 @@ The drawing shows the component side with USB at the top. Numbers next to pads a
 
 ## Firmware connections
 
-| Function | Assignment in `main.py` | Physical pin | Wiring |
+| Function | Assignment in `clockpit.py` | Physical pin | Wiring |
 | --- | --- | --- | --- |
 | Mode | `modeButton = Pin(5, Pin.IN, Pin.PULL_UP)` | 7 | Momentary contact to GND; pin 8 is nearby |
 | Up / + | `plusButton = Pin(13, Pin.IN, Pin.PULL_UP)` | 17 | Momentary contact to GND; pin 18 is nearby |

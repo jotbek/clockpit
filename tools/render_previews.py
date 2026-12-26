@@ -48,13 +48,13 @@ class Pixels:
 
 def registered_modules():
     # Read the actual selection order without starting the hardware application.
-    tree = ast.parse((ROOT / 'main.py').read_text(encoding='utf-8'))
+    tree = ast.parse((ROOT / 'clockpit.py').read_text(encoding='utf-8'))
     for node in tree.body:
         if isinstance(node, ast.Assign) and any(
                 isinstance(target, ast.Name) and target.id == 'modules' for target in node.targets):
             return [tuple(ast.literal_eval(value) for value in spec.elts[:2])
                     for spec in node.value.elts]
-    raise RuntimeError('No module list found in main.py')
+    raise RuntimeError('No module list found in clockpit.py')
 
 
 def capture(module_name, class_name):
@@ -64,7 +64,7 @@ def capture(module_name, class_name):
     width = height = 16
     pixels = Pixels(width, height)
     display = MatrixDisplay(pixels, width, height)
-    duration = 12 if class_name in ('DayCycle', 'Mandelbrot') else 8
+    duration = 12 if class_name in ('DayCycle', 'Mandelbrot', 'NetworkAddress') else 8
     speed = 86400 / duration if class_name == 'DayCycle' else (8 if class_name == 'Clock' else 1)
     random.seed(20261015)
     frames = []

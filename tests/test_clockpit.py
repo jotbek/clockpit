@@ -31,6 +31,7 @@ MODULES = (
     ('animations.mod_santatree_16x16', 'Santree'),
     ('animations.mod_donut', 'Donut'),
     ('animations.mod_daycycle', 'DayCycle'),
+    ('animations.mod_networkaddress', 'NetworkAddress'),
 )
 
 
@@ -84,7 +85,7 @@ class FloatConstants(ast.NodeTransformer):
 
 
 def load_app_without_loop():
-    tree = ast.parse((ROOT / 'main.py').read_text(encoding='utf-8'))
+    tree = ast.parse((ROOT / 'clockpit.py').read_text(encoding='utf-8'))
     tree.body = [node for node in tree.body if not isinstance(node, ast.While)]
     machine = types.SimpleNamespace(Pin=Pin)
     fake_gc = types.SimpleNamespace(collect=gc.collect, mem_free=lambda: 1, mem_alloc=lambda: 1)
@@ -92,7 +93,7 @@ def load_app_without_loop():
              'core.init': types.SimpleNamespace(run=lambda: None), 'gc': fake_gc}
     namespace = {'__name__': 'clockpit_test'}
     with patch.dict(sys.modules, stubs):
-        exec(compile(tree, str(ROOT / 'main.py'), 'exec'), namespace)
+        exec(compile(tree, str(ROOT / 'clockpit.py'), 'exec'), namespace)
     return namespace
 
 

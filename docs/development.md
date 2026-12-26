@@ -4,7 +4,10 @@
 
 | Path | Purpose |
 | --- | --- |
-| `main.py` | Application loop, controls and configuration |
+| `main.py` | Protected launcher and recovery entry point |
+| `clockpit.py` | Application loop, controls and configuration |
+| `web/index.html` | Self-contained local panel, served without external assets |
+| `docs/web-panel.md` | Panel setup, Python updates and recovery |
 | `core/` | Hardware setup, display, colours, fonts, loading and diagnostics |
 | `animations/` | Modules loaded on demand |
 | `simulator/` | Tkinter GUI and desktop hardware/time stubs |
@@ -24,9 +27,9 @@ Create `animations/mod_example.py` with a class accepting `(xres, yres)`. Its `g
 
 - Full frame: reusable RGB `bytearray`, length `xres * yres * 3`; pixel offset `(x * yres + y) * 3`. Legacy `frame[x][y]` matrices also work.
 - Incremental frame: sequence of `(x, y, (r, g, b))`; omitted pixels retain their colour.
-- Delays are in **seconds**, including the legacy `delay_ms` variable in `main.py`.
+- Delays are in **seconds**, including the legacy `delay_ms` variable in `clockpit.py`.
 
-Register `('animations.mod_example', 'Example', xres, yres)` in `main.py`. The loader currently forwards only the resolution, so configure other parameters through constructor defaults or extend `create_module()`. On switches it releases the module cache entry and parent package attribute. Reuse buffers and keep retained state bounded.
+Register `('animations.mod_example', 'Example', xres, yres)` in `clockpit.py`, or use the web panel registration form after uploading the module. The loader currently forwards only the resolution, so configure other parameters through constructor defaults or extend `create_module()`. On switches it releases the module cache entry and parent package attribute. Reuse buffers and keep retained state bounded.
 
 | Module | Default delay | Other timing controls |
 | --- | --- | --- |
@@ -58,7 +61,7 @@ Donut uses 48 ring × 24 tube samples, a 192-entry reciprocal table and reused b
 
 Regenerate the README previews with `python tools/render_previews.py` (desktop only; requires Pillow). Pass class names to update selected GIFs, for example `python tools/render_previews.py Fireplace DayCycle`. The exporter uses animation code and the shared display renderer with a deterministic virtual clock. Zero-delay modules use a nominal 25 updates/s; output is 160x160 at about 12 FPS.
 
-`DEBUG_STATS` and `STATS_INTERVAL_US` in `main.py` control periodic logs (default: every 5 seconds).
+`DEBUG_STATS` and `STATS_INTERVAL_US` in `clockpit.py` control periodic logs (default: every 5 seconds).
 
 - **FPS (updates):** generated animation frames per second, including updates without LED writes.
 - **render avg/max:** preparation time including generation, rendering, overlay and LED output.
