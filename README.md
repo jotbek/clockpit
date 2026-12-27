@@ -80,7 +80,7 @@ Startup synchronizes the RTC through NTP, then disables Wi-Fi unless the optiona
 
 ![Clockpit web panel desktop preview](docs/web-panel/controls.png)
 
-The optional English web panel selects animations, changes brightness and mode, shows FPS/free heap, and uploads Python files with backup/restore and a recovery mode. Enable it by adding a strong `web_password` to your ignored `secrets.py`; without one, Wi-Fi still turns off after NTP.
+The optional Polish and English dashboard mirrors the **16 × 16 LED output**, including the clock overlay. Choose Live, Eco or Off, save a PNG, switch animations, or recall brightness and mode from a saved scene. Favorites, scenes, the slideshow and charts run in the browser. The panel also supports Python updates, backups and recovery. Enable it by adding a strong `web_password` to your ignored `secrets.py`. Without one, Wi-Fi turns off after NTP.
 
 [Setup, updates and recovery](docs/web-panel.md). The first installation requires USB and the complete firmware layout above. For a desktop-only preview, run `python tools/panel_preview.py` and open <http://127.0.0.1:8765> (demo password: `clockpit-preview`). Uploaded demo files are temporary and never executed.
 

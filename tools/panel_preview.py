@@ -5,16 +5,20 @@ Uploaded Python is never executed on the computer. No hardware dependencies.
 """
 import argparse
 import ast
+import importlib
 from pathlib import Path
 import shutil
 import sys
 import tempfile
 import time
 from types import SimpleNamespace
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from core.portal import FirmwareController, Manager
+from core.display import MatrixDisplay
+from core.live import LiveController
 from core.webfiles import UpdateStore
 from core.webhttp import now_ms
 
@@ -32,6 +36,67 @@ def preview_controller():
     return FirmwareController(app)
 
 
+class PreviewRenderer:
+    """Render only the built-in modules from this checkout, never uploaded files."""
+    def __init__(self, manager):
+        self.manager = manager
+        self.app = manager.controller.app
+        self.builtins = tuple(self.app.modules)
+        pixels = SimpleNamespace(buf=bytearray(768), ORDER=(1, 0, 2), bpp=3, write=lambda: None)
+        manager.controller = LiveController(manager, pixels)
+        self.display = MatrixDisplay(manager.controller.feed, 16, 16)
+        self.clock = self.create(self.builtins[0])
+        self.current = self.animation = None
+        self.brightness = self.mode = None
+        self.next_frame = 0
+
+    def create(self, spec):
+        name, cls, w, h = spec
+        return getattr(importlib.import_module(name), cls)(w, h)
+
+    def sample(self, animation):
+        # Pico's RTC supplies UTC, including for the local-time sky.
+        module = sys.modules[type(animation).__module__]
+        if hasattr(module, 'time'):
+            with patch.object(module, 'time', SimpleNamespace(localtime=time.gmtime)):
+                return animation.get()
+        return animation.get()
+
+    def poll(self):
+        app, display = self.app, self.display
+        spec = app.modules[app.selected_module]
+        if spec not in self.builtins:
+            self.current = None
+            display.pixels.count = 0
+            return
+        if self.brightness != app.intense:
+            self.brightness = app.intense
+            display.set_brightness(app.intense)
+            self.next_frame = 0
+            if self.manager.paused:
+                display.pixels.write()
+        if self.manager.paused:
+            return
+        if self.mode != app.mode:
+            self.mode = app.mode
+            self.next_frame = 0
+        if spec != self.current:
+            self.current = spec
+            self.animation = self.create(spec)
+            display.clear()
+            self.next_frame = 0
+        now = time.monotonic()
+        if now < self.next_frame:
+            return
+        full, delay, changes = self.sample(self.animation)
+        display.apply(full, changes, app.intense)
+        if app.mode == 2 and spec != self.builtins[0]:
+            display.show_overlay(self.sample(self.clock)[2], app.intense)
+        else:
+            display.pixels.write()
+        self.next_frame = now + max(.04, delay)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port', type=int, default=8765)
@@ -47,11 +112,14 @@ def main():
         manager = Manager('clockpit-preview', preview_controller(), store,
                           host='127.0.0.1', port=args.port,
                           index=str(ROOT / 'web/index.html'), preview=True)
+        renderer = PreviewRenderer(manager)
 
         def restart():
+            nonlocal renderer
             service = store.state().get('service')
             store.confirm()
             manager.controller = None if service else preview_controller()
+            renderer = None if service else PreviewRenderer(manager)
             if manager.controller is not None:
                 app = manager.controller.app
                 app.web_labels = {}
@@ -71,6 +139,8 @@ def main():
         try:
             while True:
                 manager.poll()
+                if renderer is not None:
+                    renderer.poll()
                 time.sleep(.002)
         except KeyboardInterrupt:
             pass

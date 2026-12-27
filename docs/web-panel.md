@@ -1,6 +1,6 @@
 # Clockpit web panel
 
-The local English web panel selects animations, changes brightness and display mode, reports FPS/free heap/uptime, and uploads Python source with backup, restore, restart and service mode. It works on desktop and mobile browsers.
+The dashboard mirrors the 16 × 16 display, controls animations and brightness, charts device measurements, and manages Python updates and recovery. It defaults to Polish. Choose **EN** in the header to switch to English. Both themes work on desktop and mobile browsers.
 
 ## First installation over USB
 
@@ -39,14 +39,31 @@ The panel uses local **HTTP without encryption**. Use a trusted LAN and do not f
 
 An optional HTTPS reverse proxy can authenticate the browser once. Generate a separate random token from at least 32 random bytes, encoded as unpadded URL-safe Base64. Store it privately as `web_proxy_token` on the device and in the proxy configuration. The proxy must authenticate every request, restrict origins for writes, discard incoming authentication headers and set `X-Clockpit-Proxy-Key` itself. Protect the connection to the device. Anyone with the token can upload code. The page checks for authenticated access over HTTPS and leaves session management to the browser when the check succeeds.
 
+## Updating an existing panel
+
+The application needs both `core/live.py` and `clockpit.py` from the same revision. Upload both through **Files & updates** before restarting. The protected recovery server can still start independently. On a device using a previous version of the page, update `web/index.html` over USB. An authenticated HTTPS proxy can instead serve the single HTML file itself and forward the existing API paths, including the query string on `/api/status`. This keeps the larger page transfer off the Pico. The local USB-installed page remains separate in that setup.
+
+## Live matrix
+
+The large canvas shows samples of successful LED writes. The browser decodes the native channel order and alternating row direction, including the temporary clock overlay. It adjusts the on-screen exposure so low brightness remains visible. Zero stays black. The gallery thumbnails are illustrative pixel art drawn in the browser.
+
+Use the eye icon to choose a preview mode. **Live** requests a short batch of frames about every 600 ms, with a slower interval for the clock and slow animations. **Eco** asks for just the latest frame every two seconds. **Off** keeps controls and telemetry available without image transfers. The camera saves the displayed frame as a PNG. The expand button opens the large view, and Escape closes it.
+
+With the panel enabled, the firmware reserves five 768-byte buffers (3,840 bytes plus metadata). Only authenticated `GET /api/status?live=1` requests include pixels. Without an `after` sequence the reply carries the latest sample. Otherwise the server returns up to five recent samples in order. Each entry has a relative delay in milliseconds and a Base64-encoded buffer. The `order` array gives the byte offsets for red, green and blue. There is no frame history on flash.
+
+The one-client server serializes requests and streams files in 512-byte chunks. A long render can delay a response. Hidden tabs stop scheduling requests. Files and System use status only. Live preview shares the rendering loop with Wi-Fi and consumes more CPU and temporary memory than Eco. Use Eco for a long session or switch the preview off to prioritize animation speed.
+
 ## Controls and measurements
 
 - **Controls:** select an animation, one of three modes, or brightness 0-255. Changes take effect immediately without writing settings to flash on every click. A restart restores the defaults from `clockpit.py`.
 - **Pause animation:** stops new frames and leaves the last image visible. The panel remains available. After a file update, restart before resuming.
+- **Favorites** filter the gallery. Use the star beside the active animation, then select Favorites to see the saved list.
+- **My scenes** saves up to 12 named combinations of animation, display mode and brightness in this browser. Selecting one sends a single control request.
+- **Start show** advances through the visible gallery every 15, 30 or 60 seconds. Shuffle and the slideshow skip the network address. Manual controls, loss of connection, leaving the dashboard or hiding the tab stop the show. The clock stays on the last selection.
+- **Device time** follows the clock's Polish local time. If the device loses contact, the dashboard marks the connection offline and stops advancing the readout.
 - **FPS:** actual application frame updates per second. Frame preparation includes rendering and LED output, consistent with serial diagnostics; preparation timing requires `DEBUG_STATS = True`.
 - **Free memory:** current free MicroPython heap. Desktop preview values do not pretend to measure Pico performance.
-
-The server handles one connection at a time. The page polls status every two seconds and serializes its requests. Files stream in 512-byte chunks. The server runs cooperatively in the animation loop; a long frame calculation can delay a response. Wi-Fi and the panel use additional RAM and CPU. Their effect on physical Pico W FPS and available heap still needs measurement on the board.
+- **System** reports the most recent preview rate separately from the hardware frame rate.
 
 ## Uploading Python
 
@@ -62,9 +79,9 @@ Uploading does not immediately execute the code. After restart, source runs with
 
 ## Recovery
 
-- An application import/loop error attempts to start the independent service panel. Its message appears under **Service** and a traceback is saved in `clockpit-crash.log`.
+- An application import/loop error attempts to start the independent service panel. Its message appears under **System** and a traceback is saved in `clockpit-crash.log`.
 - An update is confirmed after at least five successful frames and five seconds of application operation. If a reset happens earlier, the next boot enters service mode. This is a startup check, not a complete test of every animation.
-- Hold **Mode (GP5)** while powering on to force the service panel. Alternatively, select **Service -> Enter service mode**. The button remains active-low.
+- Hold **Mode (GP5)** while powering on to force the service panel. Alternatively, select **System → Enter service mode**. The button remains active-low.
 - Under **Files & updates**, choose **Restore** beside the affected file, or upload a corrected version. Then restart Clockpit normally.
 
 Service mode uses the same Wi-Fi and password; it does not create an open access point. Broken MicroPython firmware, credentials, protected files or filesystem corruption can still require USB. After a power interruption during replacement, startup attempts to recover a missing source from its `.bak`. This is individual-file recovery, not dual-bank flash updating. Keep power connected while writing.
@@ -75,9 +92,11 @@ Service mode uses the same Wi-Fi and password; it does not create an open access
 python tools/panel_preview.py
 ```
 
-Open <http://127.0.0.1:8765>, demo password `clockpit-preview`. The server listens only on localhost. It uses the real page and HTTP implementation, with disposable firmware copies in a temporary directory. **Uploaded code is never executed, nothing is sent to Pico, and performance measurements are not simulated.** Files disappear when the program stops. This preview is separate from the matrix simulator: `python -m simulator.gui`.
+Open <http://127.0.0.1:8765>, demo password `clockpit-preview`. The server listens only on localhost. It uses the real page, HTTP server and built-in animations from this checkout. File operations affect disposable copies in a temporary directory. **Uploaded code is never executed, nothing is sent to Pico, and performance measurements are not simulated.** Custom registrations have no demo frames. Files disappear when the program stops. The standalone matrix simulator is also available through `python -m simulator.gui`.
 
 ## Validation
+
+For browser checks, install Playwright and its Chromium browser, then run `python tools/check_panel.py`. Use `--browser PATH` for an existing Chromium or Edge executable. Add `--screenshots` to refresh the illustrations using the disposable localhost preview. These tests require no network credentials.
 
 Run `python -m unittest discover -s tests -v`. Tests cover authentication, real HTTP connections, fragmented transfers, checksums, backups, interrupted writes, control validation, the scrolling address module, and service startup after an application error. The server uses [MicroPython nonblocking sockets](https://docs.micropython.org/en/latest/library/socket.html); the protected launcher follows the standard [MicroPython startup sequence](https://docs.micropython.org/en/latest/reference/reset_boot.html).
 

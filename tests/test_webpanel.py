@@ -13,8 +13,10 @@ import unittest
 from unittest.mock import Mock, patch
 
 from core import portal, webfiles, webhttp
+from core.display import MatrixDisplay
+from core.live import FrameFeed, flush_status
 from core.webfiles import UpdateStore, source_path
-from tools.panel_preview import preview_controller
+from tools.panel_preview import PreviewRenderer, preview_controller
 
 ROOT = Path(__file__).resolve().parents[1]
 PASSWORD = 'test-clockpit-password'
@@ -192,6 +194,42 @@ class HTTPTests(StoreCase):
         code, data = self.request(path='/api/files')
         self.assertNotIn('secrets.py', data.decode())
 
+    def test_authenticated_live_status_is_opt_in_and_respects_pause(self):
+        renderer = PreviewRenderer(self.manager)
+        renderer.poll()
+        path = '/api/status?live=1'
+        self.assertEqual(self.request(path=path, key=None)[0], 401)
+        self.assertEqual(self.request(path=path, extra='Origin: http://other\r\n')[0], 403)
+        self.assertNotIn('screen', json.loads(self.request()[1]))
+        first = json.loads(self.request(path=path)[1])
+        self.assertIn(first['clock_seconds'], range(86400))
+        screen = first['screen']
+        self.assertEqual(screen['order'], [1, 0, 2])
+        self.assertEqual(len(screen['frames']), 1)
+        data = binascii.a2b_base64(screen['frames'][0][1])
+        self.assertEqual(len(data), 768)
+        self.assertTrue(any(data))
+        self.assertEqual(self.post('/api/pause', {'paused': True})[0], 200)
+        renderer.poll()
+        self.assertEqual(screen, json.loads(self.request(path=path)[1])['screen'])
+        after = path + '&after=' + str(screen['seq'])
+        self.assertEqual(json.loads(self.request(path=after)[1])['screen']['frames'], [])
+        self.assertEqual(self.post('/api/pause', {'paused': False})[0], 200)
+        self.assertEqual(self.post('/api/control', {'module': 3, 'mode': 2})[0], 200)
+        renderer.poll()
+        self.assertNotEqual(screen, json.loads(self.request(path=after)[1])['screen'])
+        self.manager.controller = None
+        self.assertNotIn('screen', json.loads(self.request(path=path)[1]))
+
+    def test_preview_never_imports_custom_modules(self):
+        renderer = PreviewRenderer(self.manager)
+        renderer.poll()
+        renderer.app.modules.insert(15, ('animations.mod_untrusted', 'Unknown', 16, 16))
+        renderer.app.selected_module = 15
+        with patch('tools.panel_preview.importlib.import_module', side_effect=AssertionError):
+            renderer.poll()
+        self.assertEqual(renderer.display.pixels.snapshot()['frames'], [])
+
     def test_proxy_token_is_separate_optional_and_checks_origin(self):
         token = 'example_' * 6
         header = 'X-Clockpit-Proxy-Key: %s\r\n' % token
@@ -353,6 +391,62 @@ class ManagerTests(StoreCase):
         head, _, body = bytes(output).partition(b'\r\n\r\n')
         self.assertEqual(json.loads(body), {'hello': 'world'})
         self.assertIn(('Content-Length: %d' % len(body)).encode(), head)
+
+    def test_live_flush_is_bounded_and_yields_if_socket_would_block(self):
+        manager = self.manager()
+        conn = Mock()
+        client = webhttp.Client(manager.server, conn)
+        manager.server.client = client
+        client.path = '/api/status'
+        client.reply(200, {'large': 'x' * 6000})
+        conn.send.side_effect = BlockingIOError(11, 'not ready')
+        flush_status(manager.server)
+        self.assertEqual(conn.send.call_count, 1)
+        self.assertFalse(client.closed)
+        conn.send.side_effect = lambda data: 1
+        flush_status(manager.server)
+        self.assertEqual(conn.send.call_count, 17)
+        conn.send.side_effect = len
+        flush_status(manager.server)
+        self.assertTrue(client.closed)
+
+
+class FrameFeedTests(unittest.TestCase):
+    def setUp(self):
+        self.pixels = SimpleNamespace(ORDER=(1, 0, 2, 3), bpp=3, buf=bytearray(768), write=Mock())
+        self.feed = FrameFeed(self.pixels)
+
+    def test_capture_is_the_hardware_output_including_temporary_overlay(self):
+        display = MatrixDisplay(self.feed, 16, 16)
+        display.light(0, 0, 0, 255, 0, 96)
+        overlay = bytearray(768)
+        overlay[0] = 255
+        overlay[3:6] = bytes([0, 0, 255])
+        display.show_overlay(overlay, 96)
+        self.pixels.write.assert_called_once()
+        data = binascii.a2b_base64(self.feed.snapshot()['frames'][0][1])
+        self.assertEqual(data[45:51], bytes([0, 96, 0, 0, 0, 96]))
+        self.assertEqual(self.feed.buf[45:51], bytes([96, 0, 0, 0, 0, 0]))
+        self.pixels.write.side_effect = OSError('output failed')
+        with self.assertRaises(OSError):
+            self.feed.write()
+        self.assertEqual(binascii.a2b_base64(self.feed.snapshot()['frames'][0][1]), data)
+
+    def test_ring_wrap_retains_recent_frames_and_always_the_latest_write(self):
+        self.assertEqual(self.feed.snapshot()['frames'], [])
+        with patch('core.live.ticks_ms', side_effect=[i * 100 for i in range(20)] + [1901, 1902]):
+            for i in range(22):
+                self.feed.buf[0] = i
+                self.feed.write()
+        batch = self.feed.snapshot('14')
+        self.assertEqual(batch['seq'], 22)
+        self.assertEqual([binascii.a2b_base64(f[1])[0] for f in batch['frames']], [16, 17, 18, 19, 21])
+        self.assertEqual([f[0] for f in batch['frames']], [0, 100, 100, 100, 2])
+        self.assertEqual(self.feed.snapshot('22')['frames'], [])
+        for invalid in (None, '', '999999999', 'bad', '-1', '1234567890'):
+            frames = self.feed.snapshot(invalid)['frames']
+            self.assertEqual(len(frames), 1)
+            self.assertEqual(binascii.a2b_base64(frames[0][1])[0], 21)
 
 
 class LauncherTests(unittest.TestCase):

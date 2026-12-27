@@ -348,19 +348,25 @@ start_time = 0
 
 def run():
     global counter, render_time_us, peak_render_time_us, delay_ms, clock_module
-    global health, watchdog, run_stage
+    global health, watchdog, run_stage, frame
     health = None
     watchdog = None
     if not SIMULATOR:
         health = RuntimeHealth()
         if WATCHDOG_TIMEOUT_MS:
             watchdog = machine.WDT(timeout=WATCHDOG_TIMEOUT_MS)
+    if web_manager is not None:
+        from core.live import LiveController, flush_status
+        web_manager.controller = LiveController(web_manager, frame)
+        # Both normal writes and temporary overlays pass through the same tap.
+        frame = display.pixels = web_manager.controller.feed
     print_system_info()
     print_log()
     reset_stats()
     while True:
         if web_manager is not None:
             web_manager.poll()
+            flush_status(web_manager.server)
             if web_manager.paused:
                 web_manager.sleep(.01, watchdog)
                 if health is not None:

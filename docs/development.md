@@ -7,6 +7,8 @@
 | `main.py` | Protected launcher and recovery entry point |
 | `clockpit.py` | Application loop, controls and configuration |
 | `web/index.html` | Self-contained local panel, served without external assets |
+| `core/live.py` | Bounded LED frame capture and authenticated preview data |
+| `tools/panel_preview.py`, `tools/check_panel.py` | Local panel simulator and optional Playwright browser checks |
 | `docs/web-panel.md` | Panel setup, Python updates and recovery |
 | `core/` | Hardware setup, display, colours, fonts, loading and diagnostics |
 | `animations/` | Modules loaded on demand |
