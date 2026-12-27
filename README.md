@@ -4,13 +4,33 @@ Digital clock, 16 animations and a network address display for a **16×16 RGB Ne
 
 ## Desktop simulator
 
-Requires Python 3.8+ and Tkinter. Run from the repository root:
+Try the firmware animations on your computer without a Pico, network access or credentials. Install Python 3.8+ with Tk 8.6 or newer. On Windows, double-click **Clockpit Simulator.pyw** in the project folder. On any platform, run this command from the repository root.
 
 ```bash
 python -m simulator.gui
 ```
 
-Select an animation from the list or use **Up / Down / Mode**. Speed ranges from **0.01x to 50x** and scales animation timing and the virtual clock. Preview refreshes at about 30 FPS.
+![Desktop simulator showing Spiral, the LED preview, playback controls and the animation gallery](docs/screenshots/Simulator_Spiral.png)
+
+Pick a tile or search by English or Polish name. Use **PL / EN** to switch languages. Drag **Brightness** or type a value from 0 to 255. **Speed** changes both motion and the virtual clock from 0.01× to 50×. Click the multiplier to return to 1×.
+
+Try **3D Tunnel → With clock → Boost** or **3D Pulsar → Open portal**. Double-click the matrix to enlarge it. [See the enlarged tunnel with time](docs/screenshots/Simulator_Tunnel.png).
+
+Hover over a pixel to inspect its coordinates, RGB and hex value. **RGB** shows the exact bytes sent to the simulated LEDs. **PNG** saves the current 16 × 16 frame at its actual brightness, even if playback continues while you choose a file.
+
+| Shortcut | Action |
+| --- | --- |
+| Space / period | Pause or resume / advance one step while paused |
+| ← / → | Previous / next animation |
+| ↑ / ↓ / M | Simulate the case buttons + / − / Mode |
+| [ / ] / 0 | Slower / faster / reset speed |
+| Ctrl+F / Enter | Search / play the first match |
+| B | Trigger Boost or Open portal when available |
+| F / Esc | Toggle focus view / return to the gallery |
+| R / Ctrl+S | Toggle raw RGB / save the frame as PNG |
+| F1 | Show keyboard shortcuts |
+
+The simulator runs locally. Its FPS counter measures the desktop preview. See [how the simulator works](docs/development.md#desktop-simulator) for timing, frame handling and tests.
 
 ## Hardware and wiring
 
@@ -131,7 +151,7 @@ Listed in selection order; names link to source files. GIF previews loop automat
 | [Tunnel 3D](animations/mod_tunnel.py) | A continuous flight through neon curves, helices, gates and starlight. [With time](docs/animations/TunnelClock.gif) | ![Tunnel](docs/animations/Tunnel.gif) |
 | [Network Address](animations/mod_networkaddress.py) | Last module: scrolling panel URL, or Wi-Fi/panel status | ![Network Address](docs/animations/NetworkAddress.gif) |
 
-Select **With clock** on Spiral, Pulsar or Tunnel for ice-blue hours in the top left and amber minutes in the bottom right. The dark margins protect the digits even when the tunnel lights flare. Use **Open portal** on Pulsar or **Boost** on Tunnel from the web panel.
+Select **With clock** on Spiral, Pulsar or Tunnel for ice-blue hours in the top left and amber minutes in the bottom right. The dark margins protect the digits even when the tunnel lights flare. Use **Open portal** on Pulsar or **Boost** on Tunnel from the web panel or desktop simulator.
 
 Day Cycle follows Polish local time. Its fixed sunrise/sunset hours default to **06:00 / 18:00**; edit `SUNRISE` / `SUNSET` in the module (seconds since midnight).
 

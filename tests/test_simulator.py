@@ -45,6 +45,21 @@ class BrightnessTests(unittest.TestCase):
 
 
 class RuntimeClockTests(unittest.TestCase):
+    def test_pause_keeps_rtc_and_animation_time_in_sync_across_speed_changes(self):
+        with patch('simulator.runtime.time.monotonic') as clock:
+            clock.return_value = 10
+            runtime = SimulatorRuntime()
+            clock.return_value = 15
+            runtime.set_paused(True)
+            clock.return_value = 20
+            runtime.set_speed(4)
+            clock.return_value = 75
+            self.assertEqual(runtime.simulation_time(), 5)
+            self.assertEqual(runtime.snapshot()['utc'], runtime.epoch + 5)
+            runtime.set_paused(False)
+            clock.return_value = 75.5
+            self.assertEqual(runtime.simulation_time(), 7)
+
     def test_diagnostic_clock_uses_real_time_at_high_simulation_speed(self):
         with patch('simulator.runtime.time.monotonic') as monotonic:
             monotonic.return_value = 1.0
@@ -180,11 +195,40 @@ class RuntimeInteractionTests(unittest.TestCase):
 
     def test_invalid_commands_cannot_crash_worker(self):
         for command, value in (('module', -1), ('module', self.runtime.module_count), ('module', 'one'),
-                               ('mode', 3), ('button', 'unknown'), ('unknown', 0)):
+                               ('mode', 3), ('button', 'unknown'), ('unknown', 0),
+                               ('step', None), ('step', 1), ('effect', 'invalid')):
             with self.assertRaises(ValueError):
                 self.runtime.post(command, value)
         self.send_batch((('module', 0),))
         self.assertTrue(self.runtime.worker.is_alive())
+
+    def test_paused_worker_steps_once_and_accepts_settings_and_shutdown(self):
+        self.runtime.set_paused(True)
+        self.send_batch((('module', 4), ('mode', 2), ('brightness', 64)))
+        time.sleep(.04)
+        before = self.runtime.snapshot()
+        frame = self.runtime.take_frame()
+        time.sleep(.05)
+        self.assertIsNone(self.runtime.take_frame())
+        self.assertEqual(before['frames'], self.runtime.snapshot()['frames'])
+        self.send_batch((('step', None),))
+        time.sleep(.04)
+        after = self.runtime.snapshot()
+        self.assertEqual(after['frames'], before['frames'] + 1)
+        self.assertAlmostEqual(after['utc'] - before['utc'], 1 / 30, places=5)
+        self.assertNotEqual(frame, self.runtime.take_frame())
+        self.assertTrue(after['paused'])
+        self.assertTrue(self.runtime.stop(.5))
+
+    def test_effects_are_serialized_and_stale_triggers_are_ignored(self):
+        self.runtime.set_paused(True)
+        for index, name in ((15, 'portal'), (16, 'boost')):
+            self.send_batch((('module', index), ('effect', name)))
+            time.sleep(.04)
+            self.assertIn(self.runtime.snapshot()['effect'], ('opening', 'boosting'))
+            self.send_batch((('module', 4), ('effect', name)))
+            self.assertIsNone(self.runtime.snapshot()['effect'])
+        self.runtime.set_paused(False)
 
     def test_worker_error_is_reported_and_does_not_leave_waiters_blocked(self):
         def fail():

@@ -9,12 +9,13 @@
 | `web/index.html` | Self-contained local panel, served without external assets |
 | `core/live.py` | Bounded LED frame capture and authenticated preview data |
 | `core/studio.py` | On-demand playback of temporary pixel animations and messages |
-| `core/flight.py` | Monotonic animation timing and the high-contrast clock for Pulsar and Tunnel |
+| `core/flight.py` | Monotonic animation timing and the high-contrast clock for Spiral, Pulsar and Tunnel |
 | `tools/panel_preview.py`, `tools/check_panel.py` | Local panel simulator and optional Playwright browser checks |
 | `docs/web-panel.md` | Panel setup, Python updates and recovery |
 | `core/` | Hardware setup, display, colours, fonts, loading and diagnostics |
 | `animations/` | Modules loaded on demand |
-| `simulator/` | Tkinter GUI and desktop hardware/time stubs |
+| `simulator/gui.py`, `simulator/widgets.py` | Desktop controls, LED preview, pixel inspection and PNG export |
+| `simulator/runtime.py` | Desktop worker, hardware stubs and virtual clock |
 | `tests/` | Firmware, native arithmetic and simulator regression tests |
 | `tools/` | Desktop benchmark, Pico profiler, Donut soak test and animation preview renderer |
 | `models/enclosure/` | Bambu Studio enclosure projects, standalone STL meshes and geometry validation |
@@ -91,6 +92,22 @@ An authenticated `POST /api/control` with `{"effect":"portal"}` or `{"effect":"b
 
 Donut uses 48 ring × 24 tube samples, a 192-entry reciprocal table and reused buffers totalling 2066 bytes at 16x16. Mandelbrot's buffers total 2238 bytes. These figures exclude object overhead, compiled code and application display buffers. Donut follows the [original torus derivation](https://www.a1k0n.net/2011/07/20/donut-math.html) and [fixed-point optimisation](https://www.a1k0n.net/2021/01/13/optimizing-donut.html).
 
+## Desktop simulator
+
+Run `python -m simulator.gui` in the repository root. See the [control guide and keyboard shortcuts](../README.md#desktop-simulator). The desktop simulator uses only Python and Tk. It runs `clockpit.py` with local replacements for the Pico hardware and clock. The web panel preview in `tools/panel_preview.py` is a separate tool.
+
+The worker owns the active animation. It applies queued controls between updates and keeps only the most recent LED write for the GUI. Slider drags are combined before entering the queue. Direct settings omit firmware feedback banners, while the case buttons exercise the firmware button actions. Pausing freezes the virtual clock and parks the worker. A control can still request a fresh frame. A single step advances virtual time by the larger of the current animation delay and 1/30 second.
+
+The GUI targets 30 refreshes per second. The displayed FPS counts new snapshots, so it can be lower for slow animations and drops to zero during an idle pause. The renderer reverses the serpentine wiring and reorders GRB to RGB. It reuses LED shapes and sends one binary PPM image to Tk per changed preview. The shaded view uses the same fixed brightness curve as the browser. The inspector, raw view and PNG export all use the original LED bytes. Gallery thumbnails come from the local GIFs in `docs/animations/`. Missing thumbnails fall back to text.
+
+Only one runtime can own the process-wide firmware stubs. Tk updates and garbage collection stay on the GUI thread. Heap figures are synthetic and diagnostic timing uses real time at every playback speed.
+
+Run the simulator tests with the following command. The GUI tests exercise hidden Tk windows and skip when no display is available.
+
+```bash
+python -m unittest discover -s tests -p "test_simulator*.py"
+```
+
 ## Diagnostics and profiling
 
 The authenticated `GET /api/status` response can include `temperature_c`. On RP2, the firmware averages 16 internal ADC readings and caches the result for two seconds. It uses the [Raspberry Pi temperature example](https://github.com/raspberrypi/pico-micropython-examples/blob/master/adc/temperature.py) with a nominal 3.3 V reference. This gives an approximate die temperature.
@@ -107,8 +124,6 @@ Regenerate the README previews with `python tools/render_previews.py` (desktop o
 - **render avg/max:** preparation time including generation, rendering, overlay and LED output.
 - **render share:** preparation time divided by elapsed time; excludes controls, feedback banners and deliberate delays. It is not total CPU utilization.
 - **free after GC/min:** latest/minimum free Python heap after 30-second memory maintenance. Collection runs independently of periodic logging.
-
-The simulator's heap figures are synthetic; its diagnostic timing uses real time regardless of simulation speed. Only one runtime can own the process-wide firmware stubs. GUI updates and garbage collection stay on the GUI thread. Tk tests use a hidden window and skip if no display is available.
 
 Desktop benchmark (not a Pico performance measurement):
 

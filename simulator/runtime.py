@@ -31,12 +31,14 @@ class SimulatorRuntime:
         self.error = None
         self.worker = None
         self.app = None
-        self.module_count = 16
+        self.module_count = 0
         self.commands = deque()
         self.serial = 0
         self.acknowledged = 0
         self.state = {'module': 0, 'mode': 0, 'brightness': 96}
         self.speed = 1.0
+        self.paused = False
+        self.effect = None
         self.elapsed = 0.0
         self.anchor = time.monotonic()
         self.epoch = time.time()
@@ -47,11 +49,21 @@ class SimulatorRuntime:
         self.owns_runtime = False
 
     def _virtual_now(self):
+        if self.paused:
+            return self.elapsed
         return self.elapsed + (time.monotonic() - self.anchor) * self.speed
 
     def simulation_time(self):
         with self.condition:
             return self._virtual_now()
+
+    def set_paused(self, paused):
+        """Freeze both animation time and the emulated RTC without blocking Tk."""
+        with self.condition:
+            self.elapsed = self._virtual_now()
+            self.anchor = time.monotonic()
+            self.paused = bool(paused)
+            self.condition.notify_all()
 
     def set_speed(self, value):
         value = float(value)
@@ -72,8 +84,12 @@ class SimulatorRuntime:
             return self.set_speed(SPEED_OPTIONS[index])
 
     def post(self, command, value):
-        if command not in ('module', 'mode', 'brightness', 'button'):
+        if command not in ('module', 'mode', 'brightness', 'button', 'step', 'effect'):
             raise ValueError('Unknown simulator command')
+        if command == 'effect' and value not in ('portal', 'boost'):
+            raise ValueError('Unknown effect')
+        if command == 'step' and value is not None:
+            raise ValueError('Step takes no argument')
         if command == 'button' and value not in ('plus', 'minus', 'mode'):
             raise ValueError('Unknown button')
         if command == 'mode' and value not in (0, 1, 2):
@@ -85,6 +101,8 @@ class SimulatorRuntime:
         with self.condition:
             if self.stopped or self.error:
                 raise RuntimeError('Simulator worker is not running')
+            if command == 'step' and not self.paused:
+                raise ValueError('Pause before stepping')
             if len(self.commands) >= 128:
                 raise RuntimeError('Too many pending simulator controls')
             self.serial += 1
@@ -96,7 +114,8 @@ class SimulatorRuntime:
         with self.condition:
             return dict(self.state, speed=self.speed, acknowledged=self.acknowledged,
                         requested=self.serial, error=self.error, frames=self.frame_count,
-                        stopped=self.stopped)
+                        stopped=self.stopped, paused=self.paused, effect=self.effect,
+                        utc=self.epoch + self._virtual_now())
 
     def wait_for(self, serial, timeout=2.0):
         with self.condition:
@@ -119,7 +138,7 @@ class SimulatorRuntime:
                 if self.stopped:
                     raise SimulatorStopped()
                 # A pending control cancels an animation delay or UI banner.
-                if self.commands:
+                if self.commands or self.paused:
                     return
                 remaining = deadline - now()
                 if remaining <= 0:
@@ -135,6 +154,8 @@ class SimulatorRuntime:
     def publish_frame(self, pixels):
         with self.condition:
             self.frame_count += 1
+            active = getattr(self.app, 'current_module', None)
+            self.effect = active.effect_state() if hasattr(active, 'effect_state') else None
             # Always retain the last write, including restoration after a banner.
             # Tk polls this single replaceable snapshot at 30 FPS.
             self.frame = bytes(pixels.buf)
@@ -151,6 +172,10 @@ class SimulatorRuntime:
 
     def _apply_next_command(self):
         with self.condition:
+            # The worker parks between frames, where controls can still wake
+            # it to render one new image. A paused window never spins.
+            while self.paused and not self.commands and not self.stopped:
+                self.condition.wait()
             if self.stopped:
                 raise SimulatorStopped()
             command = self.commands.popleft() if self.commands else None
@@ -160,9 +185,19 @@ class SimulatorRuntime:
                 if value != self.app.selected_module:
                     self.app.select_module(value)
             elif name == 'mode':
-                self.app.set_mode(value)
+                self.app.set_mode(value, feedback=False)
             elif name == 'brightness':
-                self.app.set_brightness(value)
+                self.app.set_brightness(value, feedback=False)
+            elif name == 'step':
+                with self.condition:
+                    if self.paused:
+                        self.elapsed += max(1 / 30, self.app.delay_ms)
+            elif name == 'effect':
+                # Selection and availability can change while a click is queued.
+                active = self.app.current_module
+                if (self.app.intense and hasattr(active, 'effect_state')
+                        and active.effect_state() == value and hasattr(active, 'trigger_effect')):
+                    active.trigger_effect()
             else:
                 self.app.handle_control(value)
             self._capture_state()
