@@ -70,6 +70,9 @@ The saved output includes any clock overlay. Restoring it also rebuilds the unov
 
 | Module | Native work |
 | --- | --- |
+| Matrix display | Serpentine addressing, exact 8-bit scaling, overlay backup and restoration |
+| Clock | Seconds trail fading and projection onto the border |
+| Live preview | Optional lossless packing of two dim channels per byte |
 | Donut | Q12 geometry, lighting, depth buffer and projection through a reciprocal table |
 | Fire Plasma | Q12 heat propagation and palette mapping |
 | Fireplace | Double-buffered heat flow, spatial/temporal smoothing and subpixel spark rendering |

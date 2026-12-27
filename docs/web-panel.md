@@ -41,7 +41,7 @@ An optional HTTPS reverse proxy can authenticate the browser once. Generate a se
 
 ## Updating an existing panel
 
-To upgrade an installation with the panel already enabled, upload `core/studio.py`, `core/flight.py`, `animations/mod_pulsar.py`, `animations/mod_tunnel.py`, `core/live.py` and `clockpit.py` from the same revision through **Files**. The two scenes are built into the application list, so skip manual registration. Restart once after all uploads. The protected recovery server can still start independently.
+To upgrade an installation with the panel already enabled, upload `core/display.py`, `animations/mod_clock.py`, `core/studio.py`, `core/flight.py`, `animations/mod_pulsar.py`, `animations/mod_tunnel.py`, `core/live.py` and `clockpit.py` from the same revision through **Files**. The two scenes are built into the application list, so skip manual registration. Restart once after all uploads. The protected recovery server can still start independently.
 
 On a device using a previous version of the page, update `web/index.html` over USB. An authenticated HTTPS proxy can serve the single HTML file itself and forward the existing API paths, including the query string on `/api/status`. This keeps the larger page transfer off the Pico. The local USB-installed page remains separate in that setup.
 
@@ -49,13 +49,13 @@ On a device using a previous version of the page, update `web/index.html` over U
 
 The large canvas shows samples of successful LED writes. The browser decodes the native channel order and alternating row direction, including the temporary clock overlay. It adjusts the on-screen exposure so low brightness remains visible. Zero stays black. The gallery thumbnails are illustrative pixel art drawn in the browser.
 
-The cube button toggles a rotatable model based on the v7 enclosure proportions. Drag the model to rotate it and use **Reset view** to center it. In flat mode, swipe left or right to switch animations. Both views use the same LED data. The browser remembers the view and starts in flat mode on narrow screens.
+The 3D button toggles a rotatable model based on the v7 enclosure proportions. Phones start in 3D. Drag sideways to rotate the case, or vertically to scroll. Drag the model to rotate it and use **Reset view** to center it. In flat mode, swipe left or right to switch animations. Both views use the same LED data. The browser remembers the view separately for touch or narrow devices.
 
 Use the eye icon to choose a preview mode. **Live** requests a short batch of frames about every 600 ms, with a slower interval for the clock and slow animations. **Eco** asks for just the latest frame every two seconds. **Off** keeps controls and telemetry available without image transfers. The camera saves the displayed frame as a PNG. The expand button opens the large view, and Escape closes it.
 
-With the panel enabled, the firmware reserves five 768-byte buffers (3,840 bytes plus metadata). Only authenticated `GET /api/status?live=1` requests include pixels. Without an `after` sequence the reply carries the latest sample. Otherwise the server returns up to five recent samples in order. Each entry has a relative delay in milliseconds and a Base64-encoded buffer. The `order` array gives the byte offsets for red, green and blue. There is no frame history on flash.
+With the panel enabled, the firmware reserves five 768-byte buffers (3,840 bytes plus metadata). Only authenticated `GET /api/status?live=1` requests include pixels. Without an `after` sequence the reply carries the latest sample. Otherwise the server returns up to five recent samples in order. Each entry has a relative delay in milliseconds and a Base64-encoded buffer. The `order` array gives the byte offsets for red, green and blue. There is no frame history on flash. The dashboard requests `pack=4` for optional lossless compression. At brightness up to 15/255, samples that fit in four bits per channel are packed high nibble first and carry a third field equal to 4. Each packed frame is 384 bytes before Base64. Brighter frames and clients without this option keep the original format.
 
-The one-client server serializes requests and streams files in 512-byte chunks. A long render can delay a response. Hidden tabs stop scheduling requests. Studio, Files and System poll status without pixels. Scrolling the matrix out of view also suspends frame requests. Use Eco for a long session or switch the preview off to prioritize animation speed.
+The one-client server serializes requests and streams files in 512-byte chunks. A long render can delay a response. Hidden tabs stop scheduling requests. Studio, Files and System poll status without pixels. Scrolling the matrix out of view stops batches. On phones the mini player shows one current frame per status poll, roughly every 2.2 seconds. Tap it to return to the large view. Off also stops image transfers in the mini player. Use Eco for a long session or switch the preview off to prioritize animation speed.
 
 ## Interactive 3D animations
 
@@ -84,6 +84,11 @@ Studio uses a single authenticated control request. The device holds the show in
 
 ## Controls and measurements
 
+![Phone with the rotatable clock](web-panel/mobile.png) ![Gallery with the 3D mini player](web-panel/mobile-gallery.png)
+
+- **Search** opens with the magnifier, Ctrl+K, Command+K or /. Find animations by Polish or English name, saved scenes and tabs. Use the arrow keys and Enter to select a result.
+- **Precise brightness** opens when you tap the percentage. Select a low-light preset or enter a value from 0 to 255. Only Apply sends a change.
+- Select an FPS, render time or memory tile for a graph and minimum, mean and maximum of up to 32 readings in this tab. The charts reuse existing status responses.
 - **Controls:** select an animation, one of three modes, or brightness 0-255. Changes take effect immediately without writing settings to flash on every click. A restart restores the defaults from `clockpit.py`.
 - **Pause animation:** stops new frames and leaves the last image visible. The panel remains available. After a file update, restart before resuming.
 - **Favorites** filter the gallery. Use the star beside the active animation, then select Favorites to see the saved list.

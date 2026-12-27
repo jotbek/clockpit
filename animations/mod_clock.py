@@ -2,6 +2,7 @@ import random
 import time
 from core import helpers
 from core.localtime import day_of_week, is_dst_poland
+from core.native import micropython, ptr8, ptr16
 from array import array
 
 
@@ -13,6 +14,8 @@ class Clock:
     r_delta = g_delta = b_delta = -1
 
     def __init__(self, xres, yres):
+        if xres < 16 or yres < 16:
+            raise ValueError('The clock requires a 16 by 16 display')
         self.xres = xres
         self.yres = yres
         self.frame = bytearray(xres * yres * 3)
@@ -30,7 +33,7 @@ class Clock:
             self.pointer.append(x * yres)
         self.time_h = self.time_m = -1
         self.time_s = 0
-        self.dst_date = None
+        self.dst_hour = -1
         self.utc_offset = 1
 
     # Keep the existing helpers available to callers; DayCycle shares the rules.
@@ -57,10 +60,10 @@ class Clock:
     def get(self):
         lt = time.localtime()
         # Cache DST calculation, but refresh at the transition hour too.
-        date = (lt[0], lt[1], lt[2], lt[3])
-        if date != self.dst_date:
-            self.utc_offset = 2 if self.is_dst_poland(*date) else 1
-            self.dst_date = date
+        stamp = ((lt[0] * 13 + lt[1]) * 32 + lt[2]) * 24 + lt[3]
+        if stamp != self.dst_hour:
+            self.utc_offset = 2 if self.is_dst_poland(lt[0], lt[1], lt[2], lt[3]) else 1
+            self.dst_hour = stamp
         hour = (lt[3] + self.utc_offset) % 24
         minute = lt[4]
         self.time_s = lt[5]
@@ -74,24 +77,43 @@ class Clock:
         return True, 0.25, self.frame
 
     def draw_seconds_pointer(self):
-        colors = self.pointer_colors
         self.r_frame, self.r_delta = self.phase_colors(self.r_frame, self.r_delta)
         self.g_frame, self.g_delta = self.phase_colors(self.g_frame, self.g_delta)
         self.b_frame, self.b_delta = self.phase_colors(self.b_frame, self.b_delta)
-        for i in range(len(colors)):
-            colors[i] = max(colors[i] - self.fading, 0)
-        previous = ((self.time_s - 1) % 60) * 3
-        colors[previous] = self.r_frame
-        colors[previous + 1] = self.g_frame
-        colors[previous + 2] = self.b_frame
-        current = self.time_s * 3
-        colors[current] = colors[current + 1] = colors[current + 2] = 255
+        self._border(self.time_s % 60)
+
+    @micropython.viper
+    def _border(self, second: int):
+        # Fade and project the seconds trail in one pass, also for clock overlays.
+        colors = ptr8(self.pointer_colors)
+        frame = ptr8(self.frame)
+        offsets = ptr16(self.pointer)
+        previous = 59 if second == 0 else second - 1
+        fade = int(self.fading)
         for i in range(60):
-            offset = self.pointer[i] * 3
-            color = i * 3
-            self.frame[offset] = colors[color]
-            self.frame[offset + 1] = colors[color + 1]
-            self.frame[offset + 2] = colors[color + 2]
+            dst = int(offsets[i]) * 3
+            src = i * 3
+            if i == second:
+                r = 255
+                g = 255
+                b = 255
+            elif i == previous:
+                r = int(self.r_frame)
+                g = int(self.g_frame)
+                b = int(self.b_frame)
+            else:
+                r = int(colors[src]) - fade
+                g = int(colors[src + 1]) - fade
+                b = int(colors[src + 2]) - fade
+                if r < 0:
+                    r = 0
+                if g < 0:
+                    g = 0
+                if b < 0:
+                    b = 0
+            colors[src] = frame[dst] = r
+            colors[src + 1] = frame[dst + 1] = g
+            colors[src + 2] = frame[dst + 2] = b
 
     c_delta = 5
     c_max = 128

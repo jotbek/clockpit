@@ -221,6 +221,25 @@ class HTTPTests(StoreCase):
         self.manager.controller = None
         self.assertNotIn('screen', json.loads(self.request(path=path)[1]))
 
+    def test_compact_preview_requires_opt_in_and_authentication(self):
+        renderer = PreviewRenderer(self.manager)
+        path = '/api/status?live=1&pack=4'
+        self.assertEqual(self.request(path=path, key=None)[0], 401)
+        self.assertNotIn('screen', json.loads(self.request(path='/api/status?pack=4')[1]))
+        for value in (255, 15, 0, 9, 16):
+            self.assertEqual(self.post('/api/control', {'brightness': value})[0], 200)
+            renderer.poll()
+            regular = json.loads(self.request(path='/api/status?live=1')[1])['screen']['frames'][0]
+            compact = json.loads(self.request(path=path)[1])['screen']['frames'][0]
+            self.assertEqual(len(regular), 2)
+            if value <= 15:
+                self.assertEqual(compact[2], 4)
+                self.assertEqual(len(compact[1]), 512)
+                decoded = bytes(c for v in binascii.a2b_base64(compact[1]) for c in (v >> 4, v & 15))
+                self.assertEqual(decoded, binascii.a2b_base64(regular[1]))
+            else:
+                self.assertEqual(regular, compact)
+
     def test_preview_never_imports_custom_modules(self):
         renderer = PreviewRenderer(self.manager)
         renderer.poll()

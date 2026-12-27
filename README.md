@@ -82,7 +82,7 @@ Startup synchronizes the RTC through NTP, then disables Wi-Fi unless the optiona
 
 The optional Polish and English dashboard mirrors the **16 × 16 LED output**, including the clock overlay. Choose Live, Eco or Off, save a PNG, switch animations, or recall brightness and mode from a saved scene. Favorites, scenes, the slideshow and charts run in the browser. The panel also supports Python updates, backups and recovery. Enable it by adding a strong `web_password` to your ignored `secrets.py`. Without one, Wi-Fi turns off after NTP.
 
-Drag the **3D enclosure** to rotate the live matrix. In **[Pixel Studio](docs/web-panel.md#pixel-studio)**, turn the current frame or a photo into a four-frame animation, draw from scratch, or scroll a message with Polish letters. Save a GIF locally or send a timed show to the clock. The previous animation resumes even if the browser closes.
+Drag the **3D enclosure** to rotate the live matrix. Phones keep a small 3D player in view while you browse. Use **Ctrl+K** to find animations and scenes, tap the brightness percentage to enter an exact level, or select a performance tile to see recent measurements. In **[Pixel Studio](docs/web-panel.md#pixel-studio)**, turn the current frame or a photo into a four-frame animation, draw from scratch, or scroll a message with Polish letters. Save a GIF locally or send a timed show to the clock. The previous animation resumes even if the browser closes.
 
 ![Drawing a four-frame design in Pixel Studio](docs/web-panel/studio.png)
 

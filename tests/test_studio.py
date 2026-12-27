@@ -124,6 +124,18 @@ class StudioTests(unittest.TestCase):
             self.now += 1
             self.assertFalse(self.live.play_clip())
 
+    def test_slow_animation_delay_yields_to_a_control_change(self):
+        calls = []
+
+        def sleep(seconds, watchdog):
+            calls.append(seconds)
+            self.live.control({'module': 16})
+
+        self.manager.sleep = sleep
+        self.live.animation_delay(.5, None)
+        self.assertEqual(calls, [.02])
+        self.assertEqual(self.live.app.selected_module, 16)
+
     def test_slow_animation_delay_yields_to_new_clip(self):
         calls = []
 

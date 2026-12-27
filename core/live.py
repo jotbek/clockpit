@@ -2,6 +2,7 @@
 import sys
 import time
 from core.localtime import local_seconds
+from core.native import micropython, ptr8
 from core.timing import ticks_ms, ticks_diff
 
 if sys.implementation.name == 'micropython':
@@ -11,6 +12,24 @@ if sys.implementation.name == 'micropython':
         return binascii.b2a_base64(data, False)  # No trailing newline or extra copy.
 else:
     from base64 import b64encode as encode
+
+
+@micropython.viper
+def _nibbles(frame, scratch) -> int:
+    # Opt-in preview only. A recent brighter frame may still be in the ring
+    # after dimming the display. Never truncate even one of its channels.
+    size = int(len(scratch))
+    if int(len(frame)) != size * 2:
+        return 0
+    src = ptr8(frame)
+    dst = ptr8(scratch)
+    for i in range(size):
+        a = int(src[i * 2])
+        b = int(src[i * 2 + 1])
+        if (a | b) > 15:
+            return 0
+        dst[i] = (a << 4) | b
+    return 1
 
 
 class FrameFeed:
@@ -38,7 +57,7 @@ class FrameFeed:
         self.times[self.head] = now
         self.ids[self.head] = self.sequence
 
-    def snapshot(self, after=None):
+    def snapshot(self, after=None, pack=False):
         # Send only the newest frame on first connect, after a restart or if
         # the viewer fell behind. Keep byte order native to avoid per-LED work.
         n = min(1, self.count)
@@ -49,9 +68,14 @@ class FrameFeed:
                 while n < self.count and self.ids[self.head - n] > previous:
                     n += 1
         result = []
+        scratch = bytearray(len(self.buf) // 2) if pack and n else None
         for i in range(self.head - n + 1, self.head + 1):
             elapsed = ticks_diff(self.times[i], self.times[i - 1]) if result else 0
-            result.append((elapsed, encode(self.frames[i]).decode()))
+            frame = self.frames[i]
+            if scratch is not None and _nibbles(frame, scratch):
+                result.append((elapsed, encode(scratch).decode(), 4))
+            else:
+                result.append((elapsed, encode(frame).decode()))
         return {'seq': self.sequence, 'order': self.ORDER[:3], 'frames': result}
 
 
@@ -63,6 +87,7 @@ class LiveController:
         self.app = self.controller.app
         self.feed = FrameFeed(pixels)
         self.clip = self.previous = None
+        self.redraw = False
 
     def control(self, data):
         if 'effect' in data:
@@ -75,6 +100,7 @@ class LiveController:
             return
         if 'studio' not in data:
             self.controller.control(data)
+            self.redraw = True
             self.end_clip(restore=False)
             return
         if len(data) != 1:
@@ -134,8 +160,9 @@ class LiveController:
             self.manager.sleep(seconds, watchdog)
             return
         start = ticks_ms()
+        self.redraw = False
         duration = remaining = int(seconds * 1000)
-        while remaining > 0 and self.clip is None and not self.manager.paused:
+        while remaining > 0 and not self.redraw and self.clip is None and not self.manager.paused:
             self.manager.sleep(min(20, remaining) / 1000, watchdog)
             remaining = duration - ticks_diff(ticks_ms(), start)
 
@@ -165,7 +192,8 @@ class LiveController:
         client = self.manager.server.client
         if (client is not None and client.method == 'GET' and client.path == '/api/status'
                 and client.query.get('live') == '1'):
-            info['screen'] = self.feed.snapshot(client.query.get('after'))
+            pack = client.query.get('pack') == '4' and self.app.intense <= 15
+            info['screen'] = self.feed.snapshot(client.query.get('after'), pack)
         return info
 
 
