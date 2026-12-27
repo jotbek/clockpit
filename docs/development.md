@@ -8,6 +8,7 @@
 | `clockpit.py` | Application loop, controls and configuration |
 | `web/index.html` | Self-contained local panel, served without external assets |
 | `core/live.py` | Bounded LED frame capture and authenticated preview data |
+| `core/studio.py` | On-demand playback of temporary pixel animations and messages |
 | `tools/panel_preview.py`, `tools/check_panel.py` | Local panel simulator and optional Playwright browser checks |
 | `docs/web-panel.md` | Panel setup, Python updates and recovery |
 | `core/` | Hardware setup, display, colours, fonts, loading and diagnostics |
@@ -44,6 +45,21 @@ Register `('animations.mod_example', 'Example', xres, yres)` in `clockpit.py`, o
 Frame preparation and LED output add to these delays. Spiral, Maze and Game of Life use monotonic, wrap-safe deadlines rather than RTC timestamps.
 
 Clock and Day Cycle share Polish DST rules in `core/localtime.py`. Day Cycle uses fixed, configurable local daylight hours rather than astronomical times; the moon is a decorative crescent. Its RGB frame and ridge use 784 buffer bytes at 16x16, excluding object overhead. The simulator's virtual clock controls the sky too.
+
+## Studio playback
+
+Support is indicated by the presence of the `studio` field in authenticated status. Its value is null when idle. During a show it reports the kind, total seconds and seconds left. The status field omits the design payload. The opt-in live preview still shows the physical output.
+
+Send `{"studio":{"kind":"pixels","step":320,"seconds":30,"data":"…"}}` to `POST /api/control` or send `{"studio":null}` to stop. Use an integer duration of 5, 10, 30, 60 or 300 seconds. The payload is canonical Base64 and the complete JSON request must fit the server's 1,024-byte limit. A Studio command cannot be mixed with other controls.
+
+| Kind | Decoded data | Step in milliseconds |
+| --- | --- | --- |
+| `pixels` | 16 RGB triples, then one to four 128-byte frames. Each byte holds two row-major palette indices, high nibble first. | 180–1,000 |
+| `text` | One RGB triple followed by 1–320 little-endian 16-bit column masks. Bit 0 is the top LED. | 50–1,000 |
+
+The browser handles glyphs, photo conversion, previews and GIF export. The Pico stores at most 643 decoded bytes, up to 48 scaled color bytes and a 768-byte copy of the pre-show display. These sizes exclude code, object overhead and transient request buffers. The MicroPython runtime imports the player on demand and drops the module reference when playback ends. A static design needs a single LED write. Moving designs advance from wrap-safe monotonic time and skip missed steps. A scrolling cycle takes `(columns + 16) × step` milliseconds. The player rejects durations too short for one pass.
+
+The saved output includes any clock overlay. Restoring it also rebuilds the unoverlaid working buffer from the existing display base, so sparse animations resume correctly. The application still handles Wi-Fi, physical controls and the optional watchdog during playback.
 
 ## Native rendering
 

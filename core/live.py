@@ -62,13 +62,83 @@ class LiveController:
         self.controller = manager.controller
         self.app = self.controller.app
         self.feed = FrameFeed(pixels)
+        self.clip = self.previous = None
 
     def control(self, data):
-        return self.controller.control(data)
+        if 'studio' not in data:
+            self.controller.control(data)
+            self.end_clip(restore=False)
+            return
+        if len(data) != 1:
+            raise ValueError('Send a Studio clip separately.')
+        if data['studio'] is None:
+            self.end_clip()
+            return
+        if self.manager.paused or not self.app.intense:
+            raise ValueError('Resume playback and set brightness above zero first.')
+        # Leave room for the compiler before the first on-demand import.
+        if self.clip is None and sys.implementation.name == 'micropython':
+            import gc
+            gc.collect()
+        from core.studio import Clip
+        try:
+            clip = Clip(data['studio'], self.feed, self.app.intense)
+        except Exception:
+            if self.clip is None:
+                self._unload_studio()
+            raise
+        if self.clip is None:
+            self.previous = bytes(self.feed.frames[self.feed.head] if self.feed.count else self.feed.buf)
+        self.clip = clip
+        self.play_clip()
+
+    def _unload_studio(self):
+        if sys.implementation.name == 'micropython':
+            from core.loading import unload_module
+            unload_module('core.studio')
+
+    def end_clip(self, restore=True):
+        if self.clip is None:
+            return
+        if restore:
+            self.feed.buf[:] = self.previous
+            self.feed.write()
+        # Restore the unoverlaid, scaled buffer for sparse animation updates.
+        self.app.display.set_brightness(self.app.intense)
+        if not restore:
+            self.feed.write()
+        self.clip = self.previous = None
+        self._unload_studio()
+
+    def play_clip(self):
+        if self.clip is None:
+            return False
+        if self.manager.paused or not self.clip.remaining():
+            self.end_clip()
+            return False
+        if self.clip.draw(self.feed) and not self.manager.preview:
+            self.manager.frame_done()
+        return True
+
+    def animation_delay(self, seconds, watchdog):
+        # A long animation delay must not swallow the start of a new message.
+        if seconds <= .04:
+            self.manager.sleep(seconds, watchdog)
+            return
+        start = ticks_ms()
+        duration = remaining = int(seconds * 1000)
+        while remaining > 0 and self.clip is None and not self.manager.paused:
+            self.manager.sleep(min(20, remaining) / 1000, watchdog)
+            remaining = duration - ticks_diff(ticks_ms(), start)
 
     def status(self):
         info = self.controller.status()
         info['clock_seconds'] = local_seconds(time.gmtime())
+        clip = self.clip
+        info['studio'] = {'kind': clip.kind, 'seconds': clip.seconds,
+                          'left': (clip.remaining() + 999) // 1000} if clip else None
+        if clip and (clip.size == 1 or (clip.kind == 'text' and clip.size <= 16)):
+            info['fps'] = info['render_ms'] = None
         client = self.manager.server.client
         if (client is not None and client.method == 'GET' and client.path == '/api/status'
                 and client.query.get('live') == '1'):

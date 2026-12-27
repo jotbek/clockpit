@@ -230,6 +230,29 @@ class HTTPTests(StoreCase):
             renderer.poll()
         self.assertEqual(renderer.display.pixels.snapshot()['frames'], [])
 
+    def test_studio_clips_share_authentication_and_do_not_touch_files(self):
+        renderer = PreviewRenderer(self.manager)
+        renderer.poll()
+        original = self.store.files()
+        payload = {'studio': {'kind': 'text', 'step': 80, 'seconds': 30,
+                              'data': binascii.b2a_base64(bytes([255, 0, 0] + [1, 0] * 320)).decode().strip()}}
+        body = json.dumps(payload).encode()
+        self.assertLess(len(body), 1024)
+        self.assertEqual(self.request('POST', '/api/control', body, key=None)[0], 401)
+        self.assertEqual(self.request('POST', '/api/control', body, extra='Origin: http://other\r\n')[0], 403)
+        self.assertIsNone(self.manager.controller.clip)
+        self.assertEqual(self.request('POST', '/api/control', body, fragment=True)[0], 200)
+        status = json.loads(self.request()[1])
+        self.assertEqual(status['studio']['kind'], 'text')
+        self.assertNotIn('data', status['studio'])
+        self.assertFalse(status['restart_required'])
+        self.assertEqual(self.post('/api/control', {'studio': None})[0], 200)
+        self.assertIsNone(self.manager.controller.clip)
+        self.assertEqual(self.post('/api/pause', {'paused': True})[0], 200)
+        self.assertEqual(self.post('/api/control', payload)[0], 400)
+        self.assertEqual(self.store.files(), original)
+        self.assertFalse(self.store.state()['pending'])
+
     def test_proxy_token_is_separate_optional_and_checks_origin(self):
         token = 'example_' * 6
         header = 'X-Clockpit-Proxy-Key: %s\r\n' % token

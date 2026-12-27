@@ -265,6 +265,8 @@ def set_brightness(value, feedback=True):
 
 
 def handle_control(action):
+    if web_manager is not None:
+        web_manager.controller.end_clip()
     if action == 'mode':
         set_mode((mode + 1) % 3)
     elif action in ('plus', 'minus'):
@@ -368,12 +370,19 @@ def run():
             web_manager.poll()
             flush_status(web_manager.server)
             if web_manager.paused:
+                web_manager.controller.end_clip()
                 web_manager.sleep(.01, watchdog)
                 if health is not None:
                     health.poll()
                 continue
         run_stage = 'controls'
         handle_buttons()
+        if web_manager is not None and web_manager.controller.play_clip():
+            # Keep polling buttons, Wi-Fi and the watchdog between Studio steps.
+            web_manager.sleep(.02, watchdog)
+            if health is not None:
+                health.poll()
+            continue
         if DEBUG_STATS:
             render_started = stats_ticks_us()
         run_stage = 'animation'
@@ -404,7 +413,7 @@ def run():
             web_manager.frame_done(duration if DEBUG_STATS else None)
         run_stage = 'sleep'
         if web_manager is not None:
-            web_manager.sleep(delay_ms, watchdog)
+            web_manager.controller.animation_delay(delay_ms, watchdog)
         else:
             time.sleep(delay_ms)
         if health is not None:

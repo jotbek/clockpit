@@ -45,6 +45,7 @@ class PreviewRenderer:
         pixels = SimpleNamespace(buf=bytearray(768), ORDER=(1, 0, 2), bpp=3, write=lambda: None)
         manager.controller = LiveController(manager, pixels)
         self.display = MatrixDisplay(manager.controller.feed, 16, 16)
+        self.app.display = self.display
         self.clock = self.create(self.builtins[0])
         self.current = self.animation = None
         self.brightness = self.mode = None
@@ -64,6 +65,8 @@ class PreviewRenderer:
 
     def poll(self):
         app, display = self.app, self.display
+        if self.manager.controller.play_clip():
+            return
         spec = app.modules[app.selected_module]
         if spec not in self.builtins:
             self.current = None

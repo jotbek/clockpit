@@ -41,17 +41,33 @@ An optional HTTPS reverse proxy can authenticate the browser once. Generate a se
 
 ## Updating an existing panel
 
-The application needs both `core/live.py` and `clockpit.py` from the same revision. Upload both through **Files & updates** before restarting. The protected recovery server can still start independently. On a device using a previous version of the page, update `web/index.html` over USB. An authenticated HTTPS proxy can instead serve the single HTML file itself and forward the existing API paths, including the query string on `/api/status`. This keeps the larger page transfer off the Pico. The local USB-installed page remains separate in that setup.
+Upload `core/studio.py`, `core/live.py` and `clockpit.py` from the same revision through **Files**. Restart once after all three uploads. The protected recovery server can still start independently. On a device using a previous version of the page, update `web/index.html` over USB. An authenticated HTTPS proxy can serve the single HTML file itself and forward the existing API paths, including the query string on `/api/status`. This keeps the larger page transfer off the Pico. The local USB-installed page remains separate in that setup.
 
 ## Live matrix
 
 The large canvas shows samples of successful LED writes. The browser decodes the native channel order and alternating row direction, including the temporary clock overlay. It adjusts the on-screen exposure so low brightness remains visible. Zero stays black. The gallery thumbnails are illustrative pixel art drawn in the browser.
 
+The cube button toggles a rotatable model based on the v7 enclosure proportions. Drag the model to rotate it and use **Reset view** to center it. In flat mode, swipe left or right to switch animations. Both views use the same LED data. The browser remembers the view and starts in flat mode on narrow screens.
+
 Use the eye icon to choose a preview mode. **Live** requests a short batch of frames about every 600 ms, with a slower interval for the clock and slow animations. **Eco** asks for just the latest frame every two seconds. **Off** keeps controls and telemetry available without image transfers. The camera saves the displayed frame as a PNG. The expand button opens the large view, and Escape closes it.
 
 With the panel enabled, the firmware reserves five 768-byte buffers (3,840 bytes plus metadata). Only authenticated `GET /api/status?live=1` requests include pixels. Without an `after` sequence the reply carries the latest sample. Otherwise the server returns up to five recent samples in order. Each entry has a relative delay in milliseconds and a Base64-encoded buffer. The `order` array gives the byte offsets for red, green and blue. There is no frame history on flash.
 
-The one-client server serializes requests and streams files in 512-byte chunks. A long render can delay a response. Hidden tabs stop scheduling requests. Files and System use status only. Live preview shares the rendering loop with Wi-Fi and consumes more CPU and temporary memory than Eco. Use Eco for a long session or switch the preview off to prioritize animation speed.
+The one-client server serializes requests and streams files in 512-byte chunks. A long render can delay a response. Hidden tabs stop scheduling requests. Studio, Files and System poll status without pixels. Scrolling the matrix out of view also suspends frame requests. Use Eco for a long session or switch the preview off to prioritize animation speed.
+
+## Pixel Studio
+
+![A pixel animation with four frames and a shared palette](web-panel/studio.png)
+
+1. Select **Studio → Pixels**. Start with **New**, a template, **From clock** for the last visible sample or **Import image** for a local PNG, JPEG or WebP up to 8 MiB. The browser crops a central square and reduces it to 16 × 16 pixels with 15 colors plus black. The original file stays on your device.
+2. Draw by dragging or using the arrow keys and Space. Use the eraser, fill tool or mirror button. A right click erases. Undo and redo work per stroke. Duplicate the selected frame up to a total of four and edit each copy. Changing a palette entry recolors all frames.
+3. For a message, choose **Text**. Standard letters allow 48 characters and large letters allow 24. Polish letters, digits and a selection of symbols including ♥ are supported. Short messages stay centered. For a longer message the editor allows enough time for a complete pass.
+4. Preview with the play button. **GIF** downloads one looping cycle. **Save design** keeps up to 12 editable designs in this browser profile. Clearing site data removes them. Opening a saved design only loads the editor.
+5. Choose a duration from five seconds to five minutes and select **Show on clock**. The clock uses its existing brightness. Resume playback first if paused. The countdown and **End now** appear on the dashboard. The clock returns to the previous animation, mode and brightness on its own, even if the browser closes. Sending a different design replaces the current one. Regular controls and physical buttons end the show.
+
+Studio uses a single authenticated control request. The device holds the show in RAM and writes no project files to flash. See [the packet format and memory limits](development.md#studio-playback).
+
+<img src="web-panel/studio-mobile.png" alt="Touch controls in Pixel Studio" width="320">
 
 ## Controls and measurements
 
@@ -67,7 +83,7 @@ The one-client server serializes requests and streams files in 512-byte chunks. 
 
 ## Uploading Python
 
-1. Open **Files & updates**. Download the current file for an additional computer-side backup if needed.
+1. Open **Files**. Download the current file for an additional computer-side backup if needed.
 2. Select a `.py` file and check **Destination path**: `clockpit.py`, `animations/mod_name.py`, or an allowed `core/name.py` file. The limit is **32 KiB per file**, with at most 16 different files pending a restart. Upload all related changes before restarting.
 3. Confirm the upload. Animation pauses. The server receives into a staging file, verifies length and CRC32, then replaces the source. An interrupted receive or invalid checksum preserves the current file. CRC32 checks transmission integrity, not Python syntax or correctness.
 4. For a **new animation**, register its module path, class name and display name using the second form. The class must accept `(xres, yres)` and implement `get()` according to the [animation API](development.md#animation-api). Updating an existing animation does not require registration. Custom registrations appear before Network address, so the address display remains last.

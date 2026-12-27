@@ -3,6 +3,7 @@
 Requires Playwright and a Chromium browser. Never connects to a physical device.
 """
 import argparse
+from base64 import b64decode
 from contextlib import contextmanager
 import os
 from pathlib import Path
@@ -43,13 +44,13 @@ def check(page, url, images):
     def snap(name, full=True):
         if images:
             expect(find('#toast')).to_be_hidden()
-            page.screenshot(path=str(images / (name + '.png')), full_page=full)
+            page.screenshot(path=str(images / (name + '.png')), full_page=full, animations='disabled')
 
     def size(width, height):
         page.set_viewport_size({'width': width, 'height': height})
         page.wait_for_timeout(120)
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
-        assert page.evaluate("""() => [...document.querySelectorAll('.studio .bar,.player,.gallery .bar,.showbar,.head')]
+        assert page.evaluate("""() => [...document.querySelectorAll('.studio .bar,.player,.gallery .bar,.showbar,.head,.timeline,.art-board .bar,.designer,.art-send')]
             .every(el => el.scrollWidth <= el.clientWidth + 1)"""), width
 
     def wait(expression, timeout=6000):
@@ -84,8 +85,142 @@ def check(page, url, images):
     expect(find('#brightnessRaw')).to_have_text('64 / 255')
     size(1440, 980)
     snap('controls')
+    # Drag the actual matrix and reset the case without changing the clock.
+    expect(find('#depth')).to_have_attribute('aria-pressed', 'true')
+    box = find('#matrix').bounding_box()
+    x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + 95, y + 20, steps=5)
+    page.mouse.up()
+    wait('yaw > 0 && pitch < -16')
+    find('#resetView').click()
+    wait('yaw === -23 && pitch === -16')
+    find('#depth').click()
+    expect(find('#resetView')).to_be_hidden()
     size(390, 844)
+    page.wait_for_timeout(600)
     snap('mobile')
+    page.evaluate('scrollTo(0,document.documentElement.scrollHeight)')
+    wait('!stageVisible && !liveView()')
+    ready()
+    count = len(requests)
+    page.wait_for_timeout(850)
+    assert not any('live=1' in r for r in requests[count:])
+    page.evaluate('scrollTo(0,0)')
+    wait('stageVisible && liveView() && sequence !== null')
+
+    # The editor and GIF encoder should work without any upload to the clock.
+    posted = []
+    page.on('request', lambda r: posted.append(r.post_data) if r.method == 'POST' and r.url.endswith('/control') else None)
+    find('[data-tab=create]').click()
+    expect(find('#frameStrip button')).to_have_count(4)
+    for width in (320, 355, 375, 390, 520, 768, 801, 820, 980, 1024, 1180, 1280, 1440):
+        size(width, 860)
+    size(1440, 980)
+    page.wait_for_timeout(400)
+    snap('studio')
+    size(390, 844)
+    snap('studio-mobile')
+    size(1280, 920)
+    with page.expect_download() as downloaded:
+        find('#exportArt').click()
+    gif = downloaded.value.path().read_bytes()
+    assert gif.startswith(b'GIF89a\xc0\x00\xc0\x00') and gif.endswith(b';')
+    assert gif.count(b'\x21\xf9\x04\x04\x20\x00\x00\x00') == 4
+    first = page.evaluate("$('art').toDataURL()")
+    find('#previewArt').click()
+    wait("$('frameStrip').children[1].classList.contains('active')")
+    find('#previewArt').click()
+    find('#fromClock').click()
+    expect(find('#frameStrip button')).to_have_count(1)
+    find('#undo').click()
+    assert page.evaluate("$('art').toDataURL()") == first
+    find('#templates button').nth(1).click()
+    assert page.evaluate("$('art').toDataURL()") != first
+    find('#newArt').click()
+    expect(find('#sendArt')).to_be_disabled()
+    expect(find('#deleteFrame')).to_be_disabled()
+    find('#mirror').click()
+    find('#swatches button').nth(1).click()
+    rect = find('#art').bounding_box()
+    step = rect['width'] / 16
+    x, y = rect['x'] + step * .5, rect['y'] + step * .5
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + 3 * step, y)
+    page.mouse.up()
+    pixels = """()=>Array.from({length:16},(_,i)=>
+        $('art').getContext('2d').getImageData(25+i*50,25,1,1).data[0]>220)"""
+    assert page.evaluate(pixels) == [True] * 4 + [False] * 8 + [True] * 4
+    page.keyboard.press('Control+z')
+    expect(find('#sendArt')).to_be_disabled()
+    page.keyboard.press('Control+y')
+    expect(find('#sendArt')).to_be_enabled()
+    find('#mirror').click()
+    find('#addFrame').click()
+    expect(find('#frameStrip button')).to_have_count(2)
+    find('[data-brush=fill]').click()
+    page.mouse.click(x + 8 * step, y)
+    assert all(page.evaluate(pixels))
+    find('[data-brush=erase]').click()
+    page.mouse.click(x + 3 * step, y)
+    assert not page.evaluate(pixels)[3]
+    find('#clear').click()
+    assert not any(page.evaluate(pixels))
+    find('#deleteFrame').click()
+    expect(find('#frameStrip button')).to_have_count(1)
+    find('#artFile').set_input_files({'name': 'sample.png', 'mimeType': 'image/png',
+                                      'buffer': b64decode(first.split(',')[1])})
+    expect(find('#toast')).to_contain_text('16 × 16')
+    expect(find('#sendArt')).to_be_enabled()
+    find('#undo').click()
+    find('#saveArt').click()
+    find('#projectName').fill('<img> test')
+    find('#projectForm [type=submit]').click()
+    expect(find('#projectCount')).to_have_text('1')
+    find('[data-kind=text]').click()
+    find('#message').fill('ZAŻÓŁĆ GĘŚLĄ JAŹŃ ♥')
+    find('[data-scale="2"]').click()
+    find('#speed').select_option('slow')
+    expect(find('#clipDuration')).to_have_value('60')
+    expect(find('#sendArt')).to_be_enabled()
+    find('#message').fill('x' * 26)
+    expect(find('#sendArt')).to_be_disabled()
+    find('#message').fill('🙂')
+    expect(find('#sendArt')).to_be_disabled()
+    find('[data-scale="1"]').click()
+    find('#message').fill('CZEŚĆ!')
+    find('#speed').select_option('normal')
+    find('#clipDuration').select_option('5')
+    expect(find('#sendArt')).to_be_enabled()
+    assert not posted
+    find('#sendArt').click()
+    wait("tab==='control' && state.studio?.kind==='text' && sequence!==null")
+    expect(find('#clipBanner')).to_be_visible()
+    assert len(posted) == 1 and len(posted[0]) < 1024 and 'CZE' not in posted[0]
+    wait('!state.studio && state.module===7 && state.brightness===64 && state.mode===2', timeout=9000)
+    assert len(posted) == 1, 'Clock must resume without a stop request'
+    find('[data-tab=create]').click()
+    find('#projects').click()
+    expect(find('#projectList img')).to_have_count(0)
+    find('#projectList .scene button').first.click()
+    expect(find('#frameStrip button')).to_have_count(1)
+    find('#sendArt').click()
+    wait("tab==='control' && state.studio?.kind==='pixels' && sequence!==null")
+    data = b64decode(page.evaluate("btoa(lastPixels.raw)"))
+    # The first row is reversed. Only eight red LEDs were painted, four per end.
+    assert data == bytes([13, 64, 19]) * 4 + bytes(8 * 3) + bytes([13, 64, 19]) * 4 + bytes(240 * 3)
+    find('#endClip').click()
+    wait('!state.studio && state.module===7 && state.mode===2')
+    find('[data-tab=create]').click()
+    find('#projects').click()
+    find('#projectList .icon').click()
+    expect(find('#projectList .scene')).to_have_count(0)
+    find('#closeProjects').click()
+    find('[data-tab=control]').click()
+    wait('hasFrame && sequence!==null')
+    print('PASS 3D, offscreen idle, editor, GIF, local import, Polish text, LED bytes and return', flush=True)
     find('#favorite').click()
     find('#onlyStars').click()
     expect(find('[data-module]')).to_have_count(1)
@@ -152,7 +287,8 @@ def check(page, url, images):
     page.wait_for_timeout(400)
     snap('service')
     find('[data-tab="files"]').click()
-    expect(find('.file-row')).to_have_count(33)
+    total = sum(len(list((ROOT / folder).glob('*.py'))) for folder in ('core', 'animations')) + 2
+    expect(find('.file-row')).to_have_count(total)
     page.wait_for_timeout(400)
     snap('files', False)
     find('#fileSearch').fill('mod_clock.py')
