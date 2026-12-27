@@ -29,6 +29,7 @@ def run(frames=100):
         ('animations.mod_santatree_16x16', 'Santree'),
         ('animations.mod_donut', 'Donut'),
         ('animations.mod_daycycle', 'DayCycle'),
+        ('animations.mod_pulsar', 'Pulsar'), ('animations.mod_tunnel', 'Tunnel'),
     )
     print('module, us/frame, free at start, free with state, minimum free')
     for module_name, class_name in specs:

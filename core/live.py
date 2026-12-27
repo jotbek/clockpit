@@ -65,6 +65,14 @@ class LiveController:
         self.clip = self.previous = None
 
     def control(self, data):
+        if 'effect' in data:
+            target = self._effect_target()
+            name = data['effect']
+            if (len(data) != 1 or target is None or name not in ('portal', 'boost')
+                    or name != target.effect_state()):
+                raise ValueError('This effect is not ready.')
+            target.trigger_effect()
+            return
         if 'studio' not in data:
             self.controller.control(data)
             self.end_clip(restore=False)
@@ -131,9 +139,24 @@ class LiveController:
             self.manager.sleep(min(20, remaining) / 1000, watchdog)
             remaining = duration - ticks_diff(ticks_ms(), start)
 
+    def _effect_target(self):
+        if self.manager.paused or self.clip is not None or not self.app.intense:
+            return None
+        module = self.app.modules[self.app.selected_module][0]
+        if module in ('animations.mod_pulsar', 'animations.mod_tunnel'):
+            active = getattr(self.app, 'current_module', None)
+            if hasattr(active, 'effect_state') and hasattr(active, 'trigger_effect'):
+                return active
+        return None
+
     def status(self):
         info = self.controller.status()
         info['clock_seconds'] = local_seconds(time.gmtime())
+        target = self._effect_target()
+        if target is not None:
+            info['effect'] = target.effect_state()
+            if hasattr(target, 'section'):
+                info['section'] = target.section()
         clip = self.clip
         info['studio'] = {'kind': clip.kind, 'seconds': clip.seconds,
                           'left': (clip.remaining() + 999) // 1000} if clip else None

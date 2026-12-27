@@ -9,6 +9,7 @@
 | `web/index.html` | Self-contained local panel, served without external assets |
 | `core/live.py` | Bounded LED frame capture and authenticated preview data |
 | `core/studio.py` | On-demand playback of temporary pixel animations and messages |
+| `core/flight.py` | Monotonic animation timing and the high-contrast clock for Pulsar and Tunnel |
 | `tools/panel_preview.py`, `tools/check_panel.py` | Local panel simulator and optional Playwright browser checks |
 | `docs/web-panel.md` | Panel setup, Python updates and recovery |
 | `core/` | Hardware setup, display, colours, fonts, loading and diagnostics |
@@ -41,6 +42,8 @@ Register `('animations.mod_example', 'Example', xres, yres)` in `clockpit.py`, o
 | Color Vortex | 0.1 s | `speed=0.2` radians/frame |
 | Game of Life | 0.1 s | Separate 0.5 s reset pause |
 | Day Cycle | 0.25 s | Rebuilds the sky once per local RTC second; sunrise 06:00, sunset 18:00 |
+| Pulsar | 0.012 s | 16-second orbit cycle, with an optional early portal opening |
+| Tunnel | 0.012 s | 32-second flight, with an optional four-second boost |
 
 Frame preparation and LED output add to these delays. Spiral, Maze and Game of Life use monotonic, wrap-safe deadlines rather than RTC timestamps.
 
@@ -72,6 +75,12 @@ The saved output includes any clock overlay. Restoring it also rebuilds the unov
 | Fireplace | Double-buffered heat flow, spatial/temporal smoothing and subpixel spark rendering |
 | Rainbow / Color Vortex | RGB interpolation or angle lookup using a precomputed hue palette |
 | Mandelbrot | Q26 escape iterations and palette lookup; 13-bit multiplication limbs keep intermediates within 32 bits |
+| Pulsar | Q10 sine table, perspective projection, depth and subpixel coverage |
+| Tunnel | Ray intersections with 33 nested tube sections, polar coordinates, four moving wall patterns |
+
+Both scenes reuse a packed, column-major buffer. In mode 2, the application writes the digits directly into that buffer before the brightness pass. This works because each scene regenerates the entire image. Ten bytes of glyph masks update only at a change of local minute. The shared timing code uses wrap-safe millisecond differences for motion and the UTC RTC for time. At 16 × 16 the retained buffers occupy 1,162 bytes for Pulsar and 1,039 bytes for Tunnel, including the frame and masks. These figures exclude code, object overhead and shared display buffers.
+
+An authenticated `POST /api/control` with `{"effect":"portal"}` or `{"effect":"boost"}` triggers the matching active animation. Status includes `effect` with the available action or its current phase, plus `section` for Tunnel. Invalid, repeated or mixed commands are rejected. The normal gallery remains usable during either effect.
 
 Donut uses 48 ring × 24 tube samples, a 192-entry reciprocal table and reused buffers totalling 2066 bytes at 16x16. Mandelbrot's buffers total 2238 bytes. These figures exclude object overhead, compiled code and application display buffers. Donut follows the [original torus derivation](https://www.a1k0n.net/2011/07/20/donut-math.html) and [fixed-point optimisation](https://www.a1k0n.net/2021/01/13/optimizing-donut.html).
 

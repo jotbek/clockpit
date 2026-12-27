@@ -57,7 +57,7 @@ def registered_modules():
     raise RuntimeError('No module list found in clockpit.py')
 
 
-def capture(module_name, class_name):
+def capture(module_name, class_name, with_clock=False):
     module = importlib.import_module(module_name)
     clock = PreviewClock()
     fake_time = types.SimpleNamespace(localtime=clock.localtime)
@@ -65,6 +65,8 @@ def capture(module_name, class_name):
     pixels = Pixels(width, height)
     display = MatrixDisplay(pixels, width, height)
     duration = 12 if class_name in ('DayCycle', 'Mandelbrot', 'NetworkAddress') else 8
+    if class_name in ('Pulsar', 'Tunnel'):
+        duration = getattr(module, class_name).PERIOD // 1000
     speed = 86400 / duration if class_name == 'DayCycle' else (8 if class_name == 'Clock' else 1)
     random.seed(20261015)
     frames = []
@@ -79,6 +81,8 @@ def capture(module_name, class_name):
             while next_update <= target + 1e-8:
                 clock.elapsed = next_update
                 full, delay, changes = animation.get()
+                if with_clock:
+                    animation.draw_corner_clock(clock.localtime())
                 # Use the same renderer as Pico/simulator, including sparse frames.
                 display.apply(full, changes, 255)
                 # Zero-delay modules have hardware-dependent rates; use 25 Hz.
@@ -138,6 +142,11 @@ def main():
         path = output / (class_name + '.gif')
         save_gif(frames, path)
         print('{}: {} frames, {:.0f} KiB'.format(class_name, len(frames), path.stat().st_size / 1024), flush=True)
+        if class_name in ('Pulsar', 'Tunnel'):
+            frames = capture(module_name, class_name, with_clock=True)
+            path = output / (class_name + 'Clock.gif')
+            save_gif(frames, path)
+            print('{} clock: {} frames, {:.0f} KiB'.format(class_name, len(frames), path.stat().st_size / 1024), flush=True)
 
 
 if __name__ == '__main__':

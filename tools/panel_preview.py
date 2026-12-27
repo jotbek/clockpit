@@ -69,7 +69,7 @@ class PreviewRenderer:
             return
         spec = app.modules[app.selected_module]
         if spec not in self.builtins:
-            self.current = None
+            self.current = self.animation = app.current_module = None
             display.pixels.count = 0
             return
         if self.brightness != app.intense:
@@ -85,15 +85,18 @@ class PreviewRenderer:
             self.next_frame = 0
         if spec != self.current:
             self.current = spec
-            self.animation = self.create(spec)
+            self.animation = app.current_module = self.create(spec)
             display.clear()
             self.next_frame = 0
         now = time.monotonic()
         if now < self.next_frame:
             return
         full, delay, changes = self.sample(self.animation)
+        corners = app.mode == 2 and hasattr(self.animation, 'draw_corner_clock')
+        if corners:
+            self.animation.draw_corner_clock(time.gmtime())
         display.apply(full, changes, app.intense)
-        if app.mode == 2 and spec != self.builtins[0]:
+        if app.mode == 2 and not corners and spec != self.builtins[0]:
             display.show_overlay(self.sample(self.clock)[2], app.intense)
         else:
             display.pixels.write()

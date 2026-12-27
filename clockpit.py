@@ -62,6 +62,8 @@ modules = [
     ('animations.mod_santatree_16x16', 'Santree', xres, yres),
     ('animations.mod_mandelbrot', 'Mandelbrot', xres, yres),
     ('animations.mod_daycycle', 'DayCycle', xres, yres),
+    ('animations.mod_pulsar', 'Pulsar', xres, yres),
+    ('animations.mod_tunnel', 'Tunnel', xres, yres),
     ('animations.mod_networkaddress', 'NetworkAddress', xres, yres),
 ]
 
@@ -77,13 +79,21 @@ def request_module(index):
     pending_module = index
 
 
+_FLIGHTS = ('animations.mod_pulsar', 'animations.mod_tunnel')
+
+
 def select_module(index):
     global selected_module, current_module, clock_module
     if not 0 <= index < len(modules):
         return
     previous_name = modules[selected_module][0]
+    next_name = modules[index][0]
     current_module = None
-    if modules[index][1] == 'Clock':
+    if previous_name in _FLIGHTS and next_name not in _FLIGHTS:
+        unload_module('core.flight')
+    if modules[index][1] == 'Clock' or next_name in _FLIGHTS:
+        if clock_module is not None and next_name in _FLIGHTS:
+            unload_module('animations.mod_clock')
         clock_module = None
         display.overlay_backup = None
     if previous_name != 'animations.mod_clock' or clock_module is None:
@@ -388,11 +398,14 @@ def run():
         run_stage = 'animation'
         is_full_frame, delay_ms, changes = current_module.get()
         run_stage = 'render'
+        corner_clock = mode == 2 and modules[selected_module][0] in _FLIGHTS
+        if corner_clock:
+            current_module.draw_corner_clock(time.gmtime())
         changed = display.apply(is_full_frame, changes, intense)
         # Drop output references before a later module switch and its allocation.
         changes = None
 
-        if mode == 2 and modules[selected_module][1] != 'Clock':
+        if mode == 2 and not corner_clock and modules[selected_module][1] != 'Clock':
             run_stage = 'clock overlay'
             if clock_module is None:
                 clock_module = create_module('animations.mod_clock', 'Clock', xres, yres)

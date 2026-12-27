@@ -41,7 +41,9 @@ An optional HTTPS reverse proxy can authenticate the browser once. Generate a se
 
 ## Updating an existing panel
 
-Upload `core/studio.py`, `core/live.py` and `clockpit.py` from the same revision through **Files**. Restart once after all three uploads. The protected recovery server can still start independently. On a device using a previous version of the page, update `web/index.html` over USB. An authenticated HTTPS proxy can serve the single HTML file itself and forward the existing API paths, including the query string on `/api/status`. This keeps the larger page transfer off the Pico. The local USB-installed page remains separate in that setup.
+To upgrade an installation with the panel already enabled, upload `core/studio.py`, `core/flight.py`, `animations/mod_pulsar.py`, `animations/mod_tunnel.py`, `core/live.py` and `clockpit.py` from the same revision through **Files**. The two scenes are built into the application list, so skip manual registration. Restart once after all uploads. The protected recovery server can still start independently.
+
+On a device using a previous version of the page, update `web/index.html` over USB. An authenticated HTTPS proxy can serve the single HTML file itself and forward the existing API paths, including the query string on `/api/status`. This keeps the larger page transfer off the Pico. The local USB-installed page remains separate in that setup.
 
 ## Live matrix
 
@@ -54,6 +56,17 @@ Use the eye icon to choose a preview mode. **Live** requests a short batch of fr
 With the panel enabled, the firmware reserves five 768-byte buffers (3,840 bytes plus metadata). Only authenticated `GET /api/status?live=1` requests include pixels. Without an `after` sequence the reply carries the latest sample. Otherwise the server returns up to five recent samples in order. Each entry has a relative delay in milliseconds and a Base64-encoded buffer. The `order` array gives the byte offsets for red, green and blue. There is no frame history on flash.
 
 The one-client server serializes requests and streams files in 512-byte chunks. A long render can delay a response. Hidden tabs stop scheduling requests. Studio, Files and System poll status without pixels. Scrolling the matrix out of view also suspends frame requests. Use Eco for a long session or switch the preview off to prioritize animation speed.
+
+## Interactive 3D animations
+
+The two wide buttons at the top of the gallery select **3D Tunnel** and **3D Pulsar**. Their effects run on the clock, including when the page is closed. Select **Animation + clock** to keep the hours at the upper left and minutes at the lower right. Choose **Animation** for the unobstructed view.
+
+| 3D Tunnel | 3D Pulsar |
+| --- | --- |
+| ![Tunnel and clock](animations/TunnelClock.gif) | ![Pulsar and clock](animations/PulsarClock.gif) |
+| The 32-second flight passes through a neon grid, a helix, rotating gates and a star field. **Boost** adds four seconds of acceleration and warm highlights. | Three rings rotate around a luminous core. Every 16 seconds they align for a fly-through. **Open portal** starts that transition early. |
+
+The strip beneath the real matrix preview shows the current section. An effect is available during regular playback with brightness above zero. The controls become available again when the effect finishes. Neither effect changes the brightness setting or writes to flash.
 
 ## Pixel Studio
 

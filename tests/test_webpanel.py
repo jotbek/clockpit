@@ -190,7 +190,7 @@ class HTTPTests(StoreCase):
         self.assertEqual(self.request(key='incorrect')[0], 401)
         code, data = self.request(fragment=True)
         self.assertEqual(code, 200)
-        self.assertEqual(len(json.loads(data)['modules']), 16)
+        self.assertEqual(len(json.loads(data)['modules']), 18)
         code, data = self.request(path='/api/files')
         self.assertNotIn('secrets.py', data.decode())
 
@@ -224,11 +224,37 @@ class HTTPTests(StoreCase):
     def test_preview_never_imports_custom_modules(self):
         renderer = PreviewRenderer(self.manager)
         renderer.poll()
-        renderer.app.modules.insert(15, ('animations.mod_untrusted', 'Unknown', 16, 16))
-        renderer.app.selected_module = 15
+        renderer.app.modules.insert(-1, ('animations.mod_untrusted', 'Unknown', 16, 16))
+        renderer.app.selected_module = len(renderer.app.modules) - 2
         with patch('tools.panel_preview.importlib.import_module', side_effect=AssertionError):
             renderer.poll()
         self.assertEqual(renderer.display.pixels.snapshot()['frames'], [])
+
+    def test_flight_effects_require_the_matching_active_scene_and_authentication(self):
+        renderer = PreviewRenderer(self.manager)
+        renderer.poll()
+        path = '/api/control'
+        self.assertEqual(self.request('POST', path, b'{"effect":"boost"}', key=None)[0], 401)
+        self.assertEqual(self.post(path, {'effect': 'boost'})[0], 400)
+        for module, name, active in ((15, 'portal', 'opening'), (16, 'boost', 'boosting')):
+            self.assertEqual(self.post(path, {'module': module, 'mode': 2, 'brightness': 9})[0], 200)
+            renderer.poll()
+            status = json.loads(self.request()[1])
+            self.assertEqual(status['effect'], name)
+            if name == 'boost':
+                self.assertEqual(status['section'], 'neon')
+            self.assertEqual(self.post(path, {'effect': name, 'brightness': 99})[0], 400)
+            self.assertEqual(self.post(path, {'effect': 'other'})[0], 400)
+            self.assertEqual(self.post(path, {'effect': name})[0], 200)
+            self.assertEqual(self.post(path, {'effect': name})[0], 400)
+            status = json.loads(self.request()[1])
+            self.assertEqual(status['effect'], active)
+            self.assertEqual((status['module'], status['mode'], status['brightness']), (module, 2, 9))
+            self.assertFalse(status['pending'])
+            self.assertEqual(self.post('/api/pause', {'paused': True})[0], 200)
+            self.assertNotIn('effect', json.loads(self.request()[1]))
+            self.assertEqual(self.post(path, {'effect': name})[0], 400)
+            self.assertEqual(self.post('/api/pause', {'paused': False})[0], 200)
 
     def test_studio_clips_share_authentication_and_do_not_touch_files(self):
         renderer = PreviewRenderer(self.manager)

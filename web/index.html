@@ -642,6 +642,55 @@ body:has(.creator:not([hidden])) #deviceLabel{letter-spacing:.02em}
   .studio .tag{padding:2px 5px}
 }
 @media(prefers-reduced-motion:reduce){.has-depth #board{transition:none}}
+/* Wide launch buttons for the two interactive scenes. */
+.animation.flight{
+  --glint:#5eead9;--tint:#0f3239;grid-column:span 2;gap:12px;padding:8px 12px;
+  justify-content:flex-start;flex-direction:row;text-align:left;border-color:#487e873d;
+  background:linear-gradient(112deg,var(--tint),var(--tile) 78%)
+}
+.flight.orbit{--glint:#e4b7ff;--tint:#372449;border-color:#a66ac53d}
+.light .flight{--glint:#067c80;--tint:#cef4f5}
+.light .orbit{--glint:#7e36a1;--tint:#f0e4fc}
+.animation.flight:before{
+  content:"";position:absolute;right:-6%;width:45%;height:285%;z-index:-1;pointer-events:none;
+  opacity:.22;transform:rotate(31deg) scaleX(.85);
+  background:repeating-radial-gradient(ellipse at center,transparent 0 7%,var(--glint) 7.3% 7.8%,transparent 8% 10%);
+  mask-image:linear-gradient(90deg,transparent 3%,#000)
+}
+.animation.orbit:before{transform:rotate(-65deg) scaleX(.62);opacity:.2;right:-4%}
+.animation.flight.active{border-color:var(--accent)}
+.animation.flight canvas{width:46px;box-shadow:0 2px 6px #0002}
+.animation.flight .name{display:grid;gap:4px;font-size:14px}
+.animation.flight small{color:var(--glint);font-size:11px;font-weight:510;letter-spacing:.01em}
+.flight-strip{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px var(--pad);
+  background:linear-gradient(103deg,#2498be12,#926cef0f);border-bottom:1px solid var(--stroke)}
+.flight-strip .row{font-weight:550;font-size:13px;gap:8px}
+.flight-strip .row svg{color:#56d6cc;width:18px}
+.light .flight-strip .row svg{color:#087a7e}
+#effectButton{border-color:#5acfc96b;background:#68efdb18;color:#77f6e2;gap:7px;min-height:33px}
+.light #effectButton{color:#04605c}
+#effectButton:enabled:hover{border-color:#6bf5e8;background:#68efdb35}
+#effectButton:disabled{opacity:.82}
+.flight-strip.playing #effectButton{background:#ffb36c19;border-color:#ffa26966;color:var(--orange)}
+.flight-strip.playing #effectButton svg{animation:blink .8s alternate infinite}
+@media(max-width:1080px){
+  .animation.flight{gap:9px;padding-inline:9px}
+  .animation.flight canvas{width:40px}
+  .animation.flight .name,.flight-strip .row{font-size:12px}
+  .animation.flight small{font-size:10px}
+}
+@media(max-width:445px){
+  .animation.flight{gap:8px;padding-inline:7px}
+  .animation.flight canvas{width:37px}
+  .animation.flight:before{opacity:.12}
+  .animation.flight .name{font-size:12px}
+  .flight-strip{padding:9px 12px}
+}
+@media(max-width:355px){
+  .animation.flight{grid-column:1/-1}
+  .flight-strip .row{font-size:11px}
+  .flight-strip .row svg{display:none}
+}
 </style>
 </head>
 <body>
@@ -724,6 +773,10 @@ body:has(.creator:not([hidden])) #deviceLabel{letter-spacing:.02em}
           </div>
           <button class="reset-view" id="resetView" hidden><span data-icon="rotate"></span><span data-pl="Wyśrodkuj">Reset view</span></button>
           <div id="notice" class="notice" role="status" hidden></div>
+        </div>
+        <div class="flight-strip" id="flightStrip" hidden>
+          <div class="row"><span data-icon="flight"></span><span id="flightNow"></span></div>
+          <button class="mini" id="effectButton"><span data-icon="bolt"></span><span id="effectLabel"></span></button>
         </div>
         <div class="player">
           <div class="now">
@@ -991,6 +1044,8 @@ body:has(.creator:not([hidden])) #deviceLabel{letter-spacing:.02em}
 const $=id=>document.getElementById(id);
 const all=selector=>Array.from(document.querySelectorAll(selector));
 const paths={
+  bolt:'M14 2 4 14h7l-1 8 10-13h-7z',
+  flight:'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0ZM6 12a6 6 0 1 0 12 0 6 6 0 1 0-12 0Zm4 0a2 2 0 1 0 4 0 2 2 0 1 0-4 0Z',
   download:'M4 16v5h16v-5M12 3v13M6 10l6 6 6-6',
   wand:'m3 18 11-11 3 3L6 21zM11 10l3 3M5 3v6M2 6h6M19 14v6m-3-3h6M19 2v4m-2-2h4',
   cube:'M12 2 2.5 7v10l9.5 5 9.5-5V7zM2.5 7l9.5 5 9.5-5M12 12v10',
@@ -1150,9 +1205,10 @@ function showFrames(s,first){
   if(!Array.isArray(batch)||batch.length>5||!Array.isArray(screen.order)||[...screen.order].sort().join()!=='0,1,2')throw Error('Invalid LED packet');
   const now=performance.now(),interval=previousPacket?now-previousPacket:0;
   previousPacket=now;
+  const requestedLatest=sequence==null||feed==='eco';
   sequence=screen.seq;
   if(!batch.length){
-    if(s.preview&&s.modules.length>16&&s.module>=15&&s.module<s.modules.length-1)stopFrames(true);
+    if(s.preview&&requestedLatest)stopFrames(true);
     return;
   }
   stopFrames();
@@ -1207,7 +1263,7 @@ const catalog={
   Bounce:['Odbicia','Bounce'],ColorVortex:['Wir kolorów','Color Vortex'],Lava:['Lawa','Lava'],
   Fireplace:['Kominek','Fireplace'],Rainbow:['Tęcza','Rainbow'],Maze:['Labirynt','Maze'],
   Santree:['Choinka','Santa Tree'],Mandelbrot:['Mandelbrot','Mandelbrot'],DayCycle:['Dzień i noc','Day Cycle'],
-  'Network address':['Adres sieci','Network address']
+  'Network address':['Adres sieci','Network address'],Tunnel:['Tunel 3D','3D Tunnel'],Pulsar:['Pulsar 3D','3D Pulsar']
 };
 function moduleName(m){
   if(!m)return '—';
@@ -1225,6 +1281,17 @@ function thumbnail(canvas,name,t){
     ctx.fillRect(x*6+.5,y*6+.5,size,size);
   }
   ctx.fillStyle='#090d14';ctx.fillRect(0,0,96,96);
+  if(name==='Pulsar'){
+    for(let i=0;i<3;i++){
+      const a=i*PI/3+t*(i===1?-.82:.8),c=cos(a),s=sin(a);
+      for(let j=0;j<64;j++){
+        const x=(6.9-i*.65)*cos(j*PI/32),y=(2.65+1.6*sin(t*1.6+i))*sin(j*PI/32);
+        dot(7.5+x*c-y*s,7.5+x*s+y*c,(j+floor(13*t))%32<3?'white':['#18ecff','#ff238e','#ffaa2a'][i]);
+      }
+    }
+    for(const i of [7,8])for(const j of [7,8])dot(i,j,'#fff6c1');
+    return;
+  }
   if(name==='Clock'){
     for(let n=0;n<4;n++){
       const glyph=glyphs[[1,2,3,(4+floor(t))%10][n]];
@@ -1241,6 +1308,16 @@ function thumbnail(canvas,name,t){
     const a=x-7.5,b=y-7.5,d=hypot(a,b),angle=atan2(b,a);
     let c='',v=0;
     switch(name){
+      case 'Tunnel':{
+        const x0=a-1.6*sin(t),y0=b+cos(t),r=hypot(x0,y0);
+        if(r<1.6)break;
+        const z=11.6/r+t,side=abs(sin(4*atan2(y0,x0)+t+z*.44));
+        if(abs(z-Math.round(z))<.17)c=(Math.round(z)&1)?'#1ef0ff':'#fe32bf';
+        else if(side<.28)c='#7288ff';
+        else c='#191254';
+        if(side<.21&&abs(z-Math.round(z))<.17)c='white';
+        break;
+      }
       case 'FirePlasma':
         v=(y+2.7*sin(x*.85+y*.4+t*3)+1.8*cos(.7*y+2*t)+2*cos(x*1.6+t))/16;
         if(v>.12)c=hue(-24+v*74,min(85,v*78));break;
@@ -1330,13 +1407,24 @@ function buildGallery(){
     thumbnail(canvas,m.name,0);
     name.className='name';name.textContent=moduleName(m);
     button.append(canvas,name);
+    const flight=m.name==='Tunnel'||m.name==='Pulsar';
+    if(flight){
+      const subtitle=document.createElement('small');
+      subtitle.textContent=m.name==='Tunnel'?tr('Lot z dopalaczem','Fly with boost'):tr('Orbity i portal','Orbits & portal');
+      name.append(subtitle);button.classList.add('flight');
+      if(m.name==='Pulsar')button.classList.add('orbit');
+    }
     if(favorites.has(m.name)){
       const star=document.createElement('span');star.className='starred';icon(star,'star');button.append(star);
     }
-    button.onclick=()=>control({module:m.id});
+    button.onclick=async()=>{
+      const applied=await control({module:m.id});
+      if(applied&&tab==='control'&&feed!=='off'&&$('stage').getBoundingClientRect().top<0)
+        $('studio').scrollIntoView({block:'center',behavior:reduced.matches?'instant':'smooth'});
+    };
     button.onpointerleave=()=>{if(m.id!==state.module)thumbnail(canvas,m.name,0)};
     tilesById.set(m.id,{canvas,button,name:m.name});
-    $('animations').append(button);
+    if(flight)$('animations').prepend(button);else $('animations').append(button);
   }
   put('moduleCount',list.length);
   $('animations').hidden=!list.length;
@@ -1580,10 +1668,28 @@ function disableControls(){
     $('scenes').disabled=$('show').disabled=!!state.studio;
   }
   $('endClip').disabled=disabled||!state?.studio;
+  $('effectButton').disabled=disabled||!['portal','boost'].includes(state?.effect);
   workshop.sync();
+}
+function flightState(s){
+  const sections={
+    neon:['Neonowy szlak','Neon track'],helix:['Spirala','Double helix'],
+    gates:['Świetlne bramy','Light gates'],stars:['Pole gwiazd','Star field'],
+    portal:['Orbity','Orbits'],opening:['Otwarcie portalu','Portal opening'],
+    flying:['Przelot','Fly-through'],closing:['Powrót na orbitę','Return to orbit']
+  };
+  const names=sections[s.section||s.effect];
+  $('flightStrip').hidden=!names;
+  if(!names)return;
+  put('flightNow',tr(...names));
+  const ready=['portal','boost'].includes(s.effect);
+  $('flightStrip').classList.toggle('playing',!ready);
+  put('effectLabel',s.effect==='boost'?tr('Dopalacz','Boost'):s.effect==='portal'?tr('Otwórz portal','Open portal'):
+    s.effect==='boosting'?tr('Przyspieszenie','Boosting'):tr('Portal aktywny','Portal active'));
 }
 function displayState(){
   const s=state;if(!s)return;
+  flightState(s);
   $('serviceBanner').hidden=!s.service;$('updateBanner').hidden=!s.restart_required;
   put('deviceLabel',s.preview?tr('Symulator · demo','Simulator · demo'):'Raspberry Pi Pico W');
   put('moduleStat',s.service?tr('Serwis','Service'):moduleName(current()));
@@ -1836,6 +1942,7 @@ $('dimmer').onclick=()=>control({brightness:Math.max(0,state.brightness-1)});
 $('brighter').onclick=()=>control({brightness:Math.min(255,state.brightness+1)});
 $('previous').onclick=()=>choose(-1);$('next').onclick=()=>choose(1);
 $('endClip').onclick=()=>control({studio:null});
+$('effectButton').onclick=()=>control({effect:state.effect});
 $('pauseButton').onclick=()=>{
   if(state.studio)return control({studio:null});
   stopShow();

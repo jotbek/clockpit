@@ -121,7 +121,11 @@ Listed in selection order; names link to source files. GIF previews loop automat
 | [Santa Tree](animations/mod_santatree_16x16.py) | Tree with sparkling lights | ![Santa Tree](docs/animations/Santree.gif) |
 | [Mandelbrot](animations/mod_mandelbrot.py) | Boundary-following fractal zoom | ![Mandelbrot](docs/animations/Mandelbrot.gif) |
 | [Day Cycle](animations/mod_daycycle.py) | Local-time sky, travelling sun, twilight, moon and stars | ![Day Cycle](docs/animations/DayCycle.gif) |
+| [Pulsar 3D](animations/mod_pulsar.py) | Three rotating orbits open into a portal. [With time](docs/animations/PulsarClock.gif) | ![Pulsar](docs/animations/Pulsar.gif) |
+| [Tunnel 3D](animations/mod_tunnel.py) | A continuous flight through neon curves, helices, gates and starlight. [With time](docs/animations/TunnelClock.gif) | ![Tunnel](docs/animations/Tunnel.gif) |
 | [Network Address](animations/mod_networkaddress.py) | Last module: scrolling panel URL, or Wi-Fi/panel status | ![Network Address](docs/animations/NetworkAddress.gif) |
+
+Select **Animation + clock** on either 3D scene for ice-blue hours in the top left and amber minutes in the bottom right. The dark margins protect the digits even when the tunnel lights flare. Use **Open portal** on Pulsar or **Boost** on Tunnel from the web panel.
 
 Day Cycle follows Polish local time. Its fixed sunrise/sunset hours default to **06:00 / 18:00**; edit `SUNRISE` / `SUNSET` in the module (seconds since midnight).
 
