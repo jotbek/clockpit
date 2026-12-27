@@ -40,12 +40,13 @@ Register `('animations.mod_example', 'Example', xres, yres)` in `clockpit.py`, o
 | Donut | 0 s | `speed=0.04` radians/frame; second axis runs at 65% |
 | Fireplace | 0.02 s | Fuel changes gradually; at most four fading sparks |
 | Color Vortex | 0.1 s | `speed=0.2` radians/frame |
+| Spiral | 0.024 s | One rotation every 3.142 seconds, independent of the frame rate |
 | Game of Life | 0.1 s | Separate 0.5 s reset pause |
 | Day Cycle | 0.25 s | Rebuilds the sky once per local RTC second; sunrise 06:00, sunset 18:00 |
 | Pulsar | 0.012 s | 16-second orbit cycle, with an optional early portal opening |
 | Tunnel | 0.012 s | 32-second flight, with an optional four-second boost |
 
-Frame preparation and LED output add to these delays. Spiral, Maze and Game of Life use monotonic, wrap-safe deadlines rather than RTC timestamps.
+Frame preparation and LED output add to these delays. Spiral, Maze and Game of Life use monotonic, wrap-safe timing.
 
 Clock and Day Cycle share Polish DST rules in `core/localtime.py`. Day Cycle uses fixed, configurable local daylight hours rather than astronomical times; the moon is a decorative crescent. Its RGB frame and ridge use 784 buffer bytes at 16x16, excluding object overhead. The simulator's virtual clock controls the sky too.
 
@@ -77,17 +78,26 @@ The saved output includes any clock overlay. Restoring it also rebuilds the unov
 | Fire Plasma | Q12 heat propagation and palette mapping |
 | Fireplace | Double-buffered heat flow, spatial/temporal smoothing and subpixel spark rendering |
 | Rainbow / Color Vortex | RGB interpolation or angle lookup using a precomputed hue palette |
+| Spiral | Precomputed polar coordinates, rotating phase and integer HSL conversion |
 | Mandelbrot | Q26 escape iterations and palette lookup; 13-bit multiplication limbs keep intermediates within 32 bits |
 | Pulsar | Q10 sine table, perspective projection, depth and subpixel coverage |
 | Tunnel | Ray intersections with 33 nested tube sections, polar coordinates, four moving wall patterns |
 
-Both scenes reuse a packed, column-major buffer. In mode 2, the application writes the digits directly into that buffer before the brightness pass. This works because each scene regenerates the entire image. Ten bytes of glyph masks update only at a change of local minute. The shared timing code uses wrap-safe millisecond differences for motion and the UTC RTC for time. At 16 × 16 the retained buffers occupy 1,162 bytes for Pulsar and 1,039 bytes for Tunnel, including the frame and masks. These figures exclude code, object overhead and shared display buffers.
+Spiral, Pulsar and Tunnel reuse a packed, column-major buffer. In mode 2 the application writes the corner digits into that buffer before the brightness pass. Each scene regenerates the entire image on the next frame. Ten bytes of glyph masks update when the local minute changes. Timing uses wrap-safe millisecond differences for motion and the UTC RTC for time. At 16 × 16 the retained buffers occupy 1,290 bytes for Spiral, 1,162 bytes for Pulsar and 1,039 bytes for Tunnel, including the frame and masks. These figures exclude code, object overhead and shared display buffers.
+
+Spiral uses the same Archimedean curve as the gallery tile. For each pixel at radius `r` and angle `a` around (7.5, 7.5), the phase in radians is `(1.45*r - a + 8 + 2*t) mod 2π`, where `t` is elapsed time in seconds. The ribbon covers phases below 2.8 inside radius 7.7. The constructor stores one byte each for initial phase and hue offset per LED. The Viper loop rotates the phase and shades the ribbon without per-frame trigonometry.
 
 An authenticated `POST /api/control` with `{"effect":"portal"}` or `{"effect":"boost"}` triggers the matching active animation. Status includes `effect` with the available action or its current phase, plus `section` for Tunnel. Invalid, repeated or mixed commands are rejected. The normal gallery remains usable during either effect.
 
 Donut uses 48 ring × 24 tube samples, a 192-entry reciprocal table and reused buffers totalling 2066 bytes at 16x16. Mandelbrot's buffers total 2238 bytes. These figures exclude object overhead, compiled code and application display buffers. Donut follows the [original torus derivation](https://www.a1k0n.net/2011/07/20/donut-math.html) and [fixed-point optimisation](https://www.a1k0n.net/2021/01/13/optimizing-donut.html).
 
 ## Diagnostics and profiling
+
+The authenticated `GET /api/status` response can include `temperature_c`. On RP2, the firmware averages 16 internal ADC readings and caches the result for two seconds. It uses the [Raspberry Pi temperature example](https://github.com/raspberrypi/pico-micropython-examples/blob/master/adc/temperature.py) with a nominal 3.3 V reference. This gives an approximate die temperature.
+
+The [Pico tab](web-panel.md#pico-status) requests `GET /api/status?hardware=1` instead of LED batches. Its optional `hardware` object reports the board, MicroPython version, heap statistics, GPIO assignments, button inputs and press counts, total matrix writes, RSSI and VBUS presence. The order in `button_pins` and `presses` is +, −, Mode. The same order applies to the low three bits of `buttons`, with 1 meaning pressed. Counts track rising edges of that logical mask and wrap at 2²⁹. Auto-repeat does not add presses. The pin map never configures GPIOs.
+
+The firmware reads [RSSI](https://docs.micropython.org/en/latest/library/network.WLAN.html#network.WLAN.status) from the current station connection and VBUS from WL_GPIO2 at most once every two seconds on demand. The [Pico W datasheet](https://datasheets.raspberrypi.com/picow/pico-w-datasheet.pdf) describes the shared Wi-Fi clock and VSYS path. Clockpit leaves that ADC3 input alone. Missing measurements are omitted or null. No sensor history is written to flash.
 
 Regenerate the README previews with `python tools/render_previews.py` (desktop only; requires Pillow). Pass class names to update selected GIFs, for example `python tools/render_previews.py Fireplace DayCycle`. The exporter uses animation code and the shared display renderer with a deterministic virtual clock. Zero-delay modules use a nominal 25 updates/s; output is 160x160 at about 12 FPS.
 

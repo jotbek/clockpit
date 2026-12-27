@@ -14,7 +14,7 @@ from unittest.mock import Mock, patch
 
 from core import portal, webfiles, webhttp
 from core.display import MatrixDisplay
-from core.live import FrameFeed, flush_status
+from core.live import FrameFeed, LiveController, flush_status
 from core.webfiles import UpdateStore, source_path
 from tools.panel_preview import PreviewRenderer, preview_controller
 
@@ -220,6 +220,14 @@ class HTTPTests(StoreCase):
         self.assertNotEqual(screen, json.loads(self.request(path=after)[1])['screen'])
         self.manager.controller = None
         self.assertNotIn('screen', json.loads(self.request(path=path)[1]))
+
+    def test_device_measurements_are_private_and_not_fabricated_in_demo(self):
+        PreviewRenderer(self.manager)
+        path = '/api/status?hardware=1'
+        self.assertEqual(self.request(path=path, key=None)[0], 401)
+        self.assertEqual(self.request(path=path, extra='Origin: http://other\r\n')[0], 403)
+        data = json.loads(self.request(path=path)[1])
+        self.assertFalse({'screen', 'hardware', 'temperature_c'}.intersection(data))
 
     def test_compact_preview_requires_opt_in_and_authentication(self):
         renderer = PreviewRenderer(self.manager)
@@ -477,6 +485,95 @@ class ManagerTests(StoreCase):
         conn.send.side_effect = len
         flush_status(manager.server)
         self.assertTrue(client.closed)
+
+
+class MeasurementTests(unittest.TestCase):
+    def setUp(self):
+        self.adc = Mock()
+        self.adc.read_u16.return_value = round(.706 * 65535 / 3.3)
+        self.machine = SimpleNamespace(ADC=Mock(return_value=self.adc), Pin=Mock())
+        self.machine.ADC.CORE_TEMP = 4
+        self.machine.Pin.return_value.value.return_value = 0
+        self.wlan = Mock()
+        self.wlan.status.return_value = -56
+        self.client = SimpleNamespace(method='GET', path='/api/status', query={})
+        manager = SimpleNamespace(controller=preview_controller(), paused=False, preview=False,
+                                  server=SimpleNamespace(client=self.client), network=self.wlan)
+        app = manager.controller.app
+        app.health = SimpleNamespace(free_after_gc=95120, minimum_free_after_gc=71008)
+        app.ledControlPin = 20
+        app.button_pins = (4, 17, 26)
+        app.read_buttons = Mock(return_value=4)
+        app.button_presses = [2, 0, 3]
+        self.now = 8190
+        for context in (
+            patch.dict(sys.modules, machine=self.machine),
+            patch('core.live.sys', SimpleNamespace(platform='rp2', implementation=sys.implementation)),
+            patch('gc.mem_alloc', return_value=30000, create=True),
+            patch('gc.mem_free', return_value=90000, create=True),
+            patch('core.live.ticks_ms', side_effect=lambda: self.now),
+            patch('core.live.ticks_diff', side_effect=lambda a, b: (a - b + 4096) % 8192 - 4096),
+        ):
+            context.start()
+            self.addCleanup(context.stop)
+        pixels = SimpleNamespace(buf=bytearray(768), ORDER=(1, 0, 2), bpp=3, write=Mock())
+        self.live = LiveController(manager, pixels)
+
+    def test_temperature_is_averaged_cached_and_wrap_safe(self):
+        self.machine.ADC.assert_called_once_with(4)
+        self.adc.read_u16.side_effect = [self.adc.read_u16.return_value + d for d in (-90, 90)] * 8
+        info = self.live.status()
+        self.assertAlmostEqual(info['temperature_c'], 27, places=1)
+        self.assertNotIn('hardware', info)
+        self.now = 1997
+        self.live.status()
+        self.assertEqual(self.adc.read_u16.call_count, 16)
+        self.now = 1998
+        self.adc.read_u16.side_effect = None
+        self.adc.read_u16.return_value = round((.706 - 10 * .001721) * 65535 / 3.3)
+        self.assertAlmostEqual(self.live.status()['temperature_c'], 37, places=1)
+        self.wlan.status.assert_not_called()
+        self.machine.Pin.assert_not_called()
+        self.live.app.read_buttons.assert_not_called()
+
+    def test_hardware_is_opt_in_read_only_and_reports_live_inputs(self):
+        self.client.query = {'hardware': '1'}
+        self.client.method = 'POST'
+        self.assertNotIn('hardware', self.live.status())
+        self.adc.read_u16.assert_not_called()
+        self.client.method = 'GET'
+        data = self.live.status()
+        self.assertNotIn('screen', data)
+        h = data['hardware']
+        self.assertEqual((h['buttons'], h['presses'], h['led_pin']), (4, [2, 0, 3], 20))
+        self.assertEqual(h['button_pins'], (4, 17, 26))
+        self.assertEqual((h['heap_bytes'], h['after_gc_bytes'], h['min_gc_bytes']), (120000, 95120, 71008))
+        self.assertIs(h['vbus'], False)
+        self.assertEqual(h['rssi_dbm'], -56)
+        self.live.app.read_buttons.return_value = 0
+        self.assertEqual(self.live.status()['hardware']['buttons'], 0)
+        self.wlan.status.assert_called_once_with('rssi')
+        self.machine.Pin.assert_called_once_with('WL_GPIO2')
+        self.machine.Pin.return_value.value.assert_called_once_with()
+        self.live.feed.pixels.write.assert_not_called()
+
+    def test_unavailable_measurements_do_not_block_or_leave_stale_values(self):
+        self.client.query = {'hardware': '1', 'live': '1'}
+        self.live.feed.write()
+        self.assertTrue(self.live.status()['hardware']['rssi_dbm'])
+        self.now = 2000
+        self.wlan.status.side_effect = OSError()
+        self.machine.Pin.side_effect = ValueError()
+        self.adc.read_u16.side_effect = OSError()
+        data = self.live.status()
+        self.assertIsNone(data['temperature_c'])
+        self.assertIsNone(data['hardware']['vbus'])
+        self.assertIsNone(data['hardware']['rssi_dbm'])
+        self.assertEqual(data['screen']['seq'], 1)
+        self.now = 4000
+        self.adc.read_u16.side_effect = None
+        self.adc.read_u16.return_value = 65535
+        self.assertIsNone(self.live.status()['temperature_c'])
 
 
 class FrameFeedTests(unittest.TestCase):

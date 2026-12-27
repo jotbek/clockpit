@@ -33,6 +33,92 @@ def preview():
             proc.wait(timeout=10)
 
 
+def check_hardware(page, url, images):
+    """Keep simulated electrical inputs confined to the browser test."""
+    errors, requests, commands = [], [], []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('request', lambda r: (requests if r.method == 'GET' else commands).append(r.url))
+    find = page.locator
+    page.goto(url)
+    find('#password').fill('clockpit-preview')
+    find('#loginButton').click()
+    expect(find('#dashboard')).to_be_visible()
+    expect(find('html')).to_have_attribute('lang', 'en')
+    expect(find('#chipTemp')).to_be_hidden()
+    with page.expect_response(lambda r: r.url.endswith('/api/status?hardware=1')):
+        find('[data-tab=pico]').click()
+    expect(find('#hardwareHint')).to_contain_text('physical Pico')
+    expect(find('#temperatureStat')).to_have_text('—')
+    expect(find('#usbValue')).to_have_text('—')
+    expect(find('[data-pin]')).to_have_count(40)
+    expect(find('.pin[data-kind=input]')).to_have_count(0)
+    # Freeze polling, then exercise the normal receiver with explicit samples.
+    page.evaluate("""() => {
+        clearTimeout(refreshTimer);revision++;
+        const hardware={board:'Raspberry Pi Pico W with RP2040',micropython:'1.26.0',
+          led_pin:22,button_pins:[13,9,5],buttons:1,presses:[8,3,4],vbus:true,writes:9281,
+          heap_bytes:195584,after_gc_bytes:115248,min_gc_bytes:83408};
+        for(let i=0;i<24;i++){
+          const sample={...state,preview:true,cpu_mhz:125,free_bytes:103120-(i%6)*4368,uptime_seconds:3780+i*3,
+            temperature_c:32.7+Math.round(10*Math.sin(i/3))/10,clock_seconds:43920+i*3,
+            hardware:{...hardware,rssi_dbm:-55+Math.round(Math.sin(i)*3)}};
+          receive(sample,false);
+        }
+    }""")
+    expect(find('#signal0')).to_have_text('Pressed')
+    expect(find('#signal1')).to_have_text('Released')
+    expect(find('#usbValue')).to_have_text('Present')
+    expect(find('#pinName')).to_have_text('Pin 29 · GP22')
+    expect(find('#hardwareHint')).to_contain_text('sample hardware')
+    page.set_viewport_size({'width': 1440, 'height': 1024})
+    page.wait_for_timeout(450)
+    if images:
+        page.screenshot(path=str(images / 'pico.png'), full_page=True, animations='disabled')
+    for width in (320, 360, 390, 768, 801, 920, 1024, 1180, 1440):
+        page.set_viewport_size({'width': width, 'height': 844})
+        assert page.evaluate("""() => [...document.querySelectorAll(
+          'html,.head,.title,#hardware,.sensor-pair,.io-key,.io-line,.system-health,.pin-card,.health-list dd'
+        )].every(e=>e.scrollWidth<=e.clientWidth+1)"""), width
+    page.set_viewport_size({'width': 390, 'height': 844})
+    if images:
+        page.screenshot(path=str(images / 'pico-mobile.png'), animations='disabled')
+    assert page.evaluate("""() => [...document.querySelectorAll('[data-pin]')].every((b,i)=>{
+        b.click();
+        return b.classList.contains('selected')&&document.querySelectorAll('.pin.selected').length===1
+            &&$('pinName').textContent.startsWith('Pin '+(i+1)+' · ')&&!!$('pinPurpose').textContent;
+    })""")
+    find('#key0').click()
+    expect(find('#pinName')).to_have_text('Pin 17 · GP13')
+    expect(find('#pinPurpose')).to_contain_text('LOW')
+    page.keyboard.press('ArrowRight')
+    expect(find('#pinName')).to_have_text('Pin 24 · GP18')
+    page.keyboard.press('ArrowUp')
+    expect(find('#pinName')).to_have_text('Pin 25 · GP19')
+    page.evaluate("""() => receive({...state,hardware:{...state.hardware,led_pin:20,
+        button_pins:[4,17,26],buttons:4,vbus:false}},false)""")
+    expect(find('#pinName')).to_have_text('Pin 26 · GP20')
+    expect(find('[data-pin="29"]')).to_have_attribute('data-kind', 'gpio')
+    expect(find('[data-pin="7"]')).to_have_attribute('data-kind', 'gpio')
+    expect(find('[data-pin="31"]')).to_have_attribute('data-kind', 'input')
+    expect(find('#inputPin2')).to_have_text('GP26')
+    expect(find('#signal2')).to_have_text('Pressed')
+    expect(find('#usbValue')).to_have_text('Absent')
+    find('#temperatureChart + button').click()
+    expect(find('#plotNow')).to_contain_text('°C')
+    find('[data-plot=rssi]').click()
+    expect(find('#plotNow')).to_contain_text('dBm')
+    page.keyboard.press('Escape')
+    find('#language').click()
+    expect(find('#signal2')).to_have_text('Wciśnięty')
+    page.evaluate("""() => receive({...state,temperature_c:null,hardware:null},false)""")
+    expect(find('#temperatureStat')).to_have_text('—')
+    expect(find('#rssiStat')).to_have_text('—')
+    expect(find('.pin[data-kind=input]')).to_have_count(0)
+    assert not commands and not errors, (commands, errors)
+    page.close()
+    print('PASS 40 pins, alternate wiring, input states, measurements, charts and missing hardware', flush=True)
+
+
 def check(page, url, images):
     errors = []
     requests = []
@@ -44,7 +130,12 @@ def check(page, url, images):
     def snap(name, full=True):
         if images:
             expect(find('#toast')).to_be_hidden()
+            was_polish = page.evaluate('pl')
+            if was_polish:
+                page.evaluate('pl=false;translate()')
             page.screenshot(path=str(images / (name + '.png')), full_page=full, animations='disabled')
+            if was_polish:
+                page.evaluate('pl=true;translate()')
 
     def size(width, height):
         page.set_viewport_size({'width': width, 'height': height})
@@ -106,6 +197,7 @@ def check(page, url, images):
     expect(find('#levelApply')).to_be_disabled()
     find('#levels [value="9"]').click()
     expect(find('#levelPercent')).to_have_text('4%')
+    expect(find('#levelPixels')).to_be_visible()
     page.keyboard.press('Escape')
     assert not commands
     find('#levelOpen').click()
@@ -325,6 +417,52 @@ def check(page, url, images):
     frozen = page.evaluate("document.getElementById('matrix').toDataURL()")
     page.wait_for_timeout(2500)
     assert frozen == page.evaluate("document.getElementById('matrix').toDataURL()")
+    # A uniform test pattern separates perceived brightness from motion. The
+    # local draft must never alter Studio's source bytes or the feed FPS.
+    before_commands = len(commands)
+    sample = page.evaluate("""() => {
+        const saved=lastPixels,times=frameTimes.slice(),slider=$('brightness');
+        // Compare emitted RGB exactly. Canvas edge antialiasing can change
+        // after Chromium switches rasterizers on repeated pixel readback.
+        const centres=()=>{
+          const bytes=matrix.getImageData(0,0,800,800).data;
+          return tiles.flatMap(({cx,cy})=>{
+            const p=4*(Math.floor(cy)*800+Math.floor(cx));
+            return [bytes[p],bytes[p+1],bytes[p+2]];
+          });
+        };
+        const original=glow.data.slice(),pixels=centres();
+        const read=()=>{
+          const block=matrix.getImageData(28,28,32,32).data;
+          let sum=0;
+          for(let i=0;i<block.length;i+=4)sum+=block[i];
+          return [glow.data[0],Math.round(sum/1024)];
+        };
+        const levels=[0,5,14,64,128,255];
+        const measured=levels.map(b=>{
+          paint(String.fromCharCode(b).repeat(768),[1,0,2],b);
+          return read();
+        });
+        const source=lastPixels,count=frameTimes.length;
+        const drafts=levels.map(b=>{
+          slider.value=b;slider.dispatchEvent(new Event('input'));
+          return read();
+        });
+        slider.dispatchEvent(new Event('pointercancel'));
+        const unchanged=source===lastPixels&&frameTimes.length===count&&!editing;
+        const restored=read();
+        lastPixels=saved;frameTimes=times;drawPixels();
+        const sameRGB=original.every((v,i)=>glow.data[i]===v);
+        const centreError=Math.max(...centres().map((val,i)=>Math.abs(val-pixels[i])));
+        return {measured,drafts,restored,unchanged,sameRGB,centreError};
+    }""")
+    assert sample['measured'] == sample['drafts'] and sample['unchanged'], sample
+    assert sample['restored'] == sample['measured'][-1] and sample['measured'][0][0] == 0
+    for low, high in zip(sample['measured'], sample['measured'][1:]):
+        assert all(a < b for a, b in zip(low, high)), sample
+    assert sample['sameRGB'] and sample['centreError'] <= 2, sample
+    assert len(commands) == before_commands
+    print('PASS absolute LED levels, halo, slider draft and cancellation', sample['measured'], flush=True)
     find('#pauseButton').click()
     wait('!state.paused')
     with page.expect_download() as downloaded:
@@ -420,6 +558,8 @@ if __name__ == '__main__':
     with preview() as origin, sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=args.browser)
         try:
-            check(browser.new_page(locale='pl-PL'), origin, ROOT / 'docs/web-panel' if args.screenshots else None)
+            images = ROOT / 'docs/web-panel' if args.screenshots else None
+            check_hardware(browser.new_page(locale='en-US'), origin, images)
+            check(browser.new_page(locale='pl-PL'), origin, images)
         finally:
             browser.close()

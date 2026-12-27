@@ -1,6 +1,6 @@
 # Clockpit web panel
 
-The dashboard mirrors the 16 × 16 display, controls animations and brightness, charts device measurements, and manages Python updates and recovery. It defaults to Polish. Choose **EN** in the header to switch to English. Both themes work on desktop and mobile browsers.
+The dashboard mirrors the 16 × 16 display, controls animations and brightness, charts device measurements, and manages Python updates and recovery. On first visit, browsers set to Polish get the Polish interface. Other browsers get English. Use **EN** or **PL** in the header to save a different choice. Both themes work on desktop and mobile.
 
 ## First installation over USB
 
@@ -41,13 +41,15 @@ An optional HTTPS reverse proxy can authenticate the browser once. Generate a se
 
 ## Updating an existing panel
 
-To upgrade an installation with the panel already enabled, upload `core/display.py`, `animations/mod_clock.py`, `core/studio.py`, `core/flight.py`, `animations/mod_pulsar.py`, `animations/mod_tunnel.py`, `core/live.py` and `clockpit.py` from the same revision through **Files**. The two scenes are built into the application list, so skip manual registration. Restart once after all uploads. The protected recovery server can still start independently.
+If you already have the 3D scenes and Pixel Studio, update `core/flight.py`, `animations/mod_spiral.py`, `core/live.py` and `clockpit.py` through **Files**. Keep any [custom GPIO assignments](wiring.md#firmware-connections) in the new `clockpit.py`. For older installations also include `core/display.py`, `animations/mod_clock.py`, `core/studio.py`, `animations/mod_pulsar.py` and `animations/mod_tunnel.py` from the same revision. The animations are built in. Restart once after all uploads.
 
 On a device using a previous version of the page, update `web/index.html` over USB. An authenticated HTTPS proxy can serve the single HTML file itself and forward the existing API paths, including the query string on `/api/status`. This keeps the larger page transfer off the Pico. The local USB-installed page remains separate in that setup.
 
 ## Live matrix
 
-The large canvas shows samples of successful LED writes. The browser decodes the native channel order and alternating row direction, including the temporary clock overlay. It adjusts the on-screen exposure so low brightness remains visible. Zero stays black. The gallery thumbnails are illustrative pixel art drawn in the browser.
+The large canvas shows samples of successful LED writes. The browser decodes the native channel order and alternating row direction, including the temporary clock overlay. A fixed response curve keeps dim LEDs visible while preserving changes in brightness. Zero means no emitted light. The screen is a visual approximation of the LEDs.
+
+Drag the brightness slider to preview a level on the current frame. Release to send a single change. Tap the percentage for an exact value, presets and a smaller preview. The numeric dialog sends only when you choose **Apply**. Both previews start from the original sample, so repeated adjustments do not degrade it. If the device is already at zero, no color information remains in the sample. The picture returns with the first nonzero hardware frame.
 
 The 3D button toggles a rotatable model based on the v7 enclosure proportions. Phones start in 3D. Drag sideways to rotate the case, or vertically to scroll. Drag the model to rotate it and use **Reset view** to center it. In flat mode, swipe left or right to switch animations. Both views use the same LED data. The browser remembers the view separately for touch or narrow devices.
 
@@ -55,11 +57,32 @@ Use the eye icon to choose a preview mode. **Live** requests a short batch of fr
 
 With the panel enabled, the firmware reserves five 768-byte buffers (3,840 bytes plus metadata). Only authenticated `GET /api/status?live=1` requests include pixels. Without an `after` sequence the reply carries the latest sample. Otherwise the server returns up to five recent samples in order. Each entry has a relative delay in milliseconds and a Base64-encoded buffer. The `order` array gives the byte offsets for red, green and blue. There is no frame history on flash. The dashboard requests `pack=4` for optional lossless compression. At brightness up to 15/255, samples that fit in four bits per channel are packed high nibble first and carry a third field equal to 4. Each packed frame is 384 bytes before Base64. Brighter frames and clients without this option keep the original format.
 
-The one-client server serializes requests and streams files in 512-byte chunks. A long render can delay a response. Hidden tabs stop scheduling requests. Studio, Files and System poll status without pixels. Scrolling the matrix out of view stops batches. On phones the mini player shows one current frame per status poll, roughly every 2.2 seconds. Tap it to return to the large view. Off also stops image transfers in the mini player. Use Eco for a long session or switch the preview off to prioritize animation speed.
+The one-client server serializes requests and streams files in 512-byte chunks. A long render can delay a response. Hidden tabs stop scheduling requests. Studio, Pico, Files and System poll status without pixels. Scrolling the matrix out of view stops batches. On phones the mini player shows one current frame per status poll, roughly every 2.2 seconds. Tap it to return to the large view. Off also stops image transfers in the mini player. Use Eco for a long session or switch the preview off to prioritize animation speed.
+
+## Pico status
+
+Choose **Pico** or tap the temperature beside the clock. Select a pin to see its physical number, GPIO and function. Selecting a button, the LED matrix or USB power jumps to the corresponding pin. With the map focused, use the arrow keys to move along or across the header.
+
+![Pico pin map and device readings with example values](web-panel/pico.png)
+
+| Reading | What it tells you |
+| --- | --- |
+| Chip temperature | An estimate from the internal ADC4 sensor. It measures the microcontroller die. Room temperature can differ considerably. |
+| Wi-Fi signal | Received signal strength in dBm. Values closer to zero indicate a stronger signal. |
+| Buttons | A pressed input reads LOW. Counts include press edges observed since startup. Holding a key counts once even if the action repeats. During pause you can see the current input levels, but the counters stop. |
+| LED matrix | The configured output GPIO, brightness and number of successful software writes. The LEDs cannot confirm whether the physical panel lit up. |
+| USB power | Presence of VBUS on the wireless board. This does not measure voltage, current or battery level. |
+| Memory and system | Free MicroPython heap, the most recent and lowest free heap after periodic collection, board, firmware version and CPU clock. Collection figures appear after the first periodic collection, usually within 30 seconds. |
+
+The **40-pin layout** is a reference for the component side with USB at the top. Button and matrix highlights come from the running firmware. Clockpit cannot trace wires. If a counter does not increase when you press the corresponding button, check that playback is active and compare your [wiring and GPIO configuration](wiring.md#firmware-connections). The matrix data line and unassigned analog inputs are never probed. Only configured inputs report levels.
+
+The Pico tab refreshes about every 2.2 seconds. Select a temperature or signal tile for a graph with up to 32 samples kept in this tab. A dash means no reading is available. The [desktop preview](#preview-without-pico) and recovery mode supply no physical measurements. The documentation screenshots use labeled browser test data.
+
+<img src="web-panel/pico-mobile.png" alt="Pico measurements and button counters on a phone" width="320">
 
 ## Interactive 3D animations
 
-The two wide buttons at the top of the gallery select **3D Tunnel** and **3D Pulsar**. Their effects run on the clock, including when the page is closed. Select **Animation + clock** to keep the hours at the upper left and minutes at the lower right. Choose **Animation** for the unobstructed view.
+The two wide buttons at the top of the gallery select **3D Tunnel** and **3D Pulsar**. Their effects run on the clock, including when the page is closed. Select **With clock** to keep the hours at the upper left and minutes at the lower right. Spiral uses the same corner layout. Choose **Animation** for the unobstructed view.
 
 | 3D Tunnel | 3D Pulsar |
 | --- | --- |
@@ -115,7 +138,7 @@ Uploading does not immediately execute the code. After restart, source runs with
 
 - An application import/loop error attempts to start the independent service panel. Its message appears under **System** and a traceback is saved in `clockpit-crash.log`.
 - An update is confirmed after at least five successful frames and five seconds of application operation. If a reset happens earlier, the next boot enters service mode. This is a startup check, not a complete test of every animation.
-- Hold **Mode (GP5)** while powering on to force the service panel. Alternatively, select **System → Enter service mode**. The button remains active-low.
+- Hold the button on **GP5** (Mode by default) while powering on to force the service panel. This boot input stays on GP5 even if you remap Mode in `clockpit.py`. Alternatively, select **System → Enter service mode**.
 - Under **Files & updates**, choose **Restore** beside the affected file, or upload a corrected version. Then restart Clockpit normally.
 
 Service mode uses the same Wi-Fi and password; it does not create an open access point. Broken MicroPython firmware, credentials, protected files or filesystem corruption can still require USB. After a power interruption during replacement, startup attempts to recover a missing source from its `.bak`. This is individual-file recovery, not dual-bank flash updating. Keep power connected while writing.
@@ -136,7 +159,7 @@ Run `python -m unittest discover -s tests -v`. Tests cover authentication, real 
 
 ## Screenshots
 
-These are local browser previews, not measurements from a connected Pico.
+These screenshots use the local browser preview with demo data.
 
 ![Controls](web-panel/controls.png)
 

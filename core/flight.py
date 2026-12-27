@@ -1,4 +1,4 @@
-"""Shared animation timing and a readable clock face for the two 3D scenes."""
+"""Shared animation timing and corner digits for scenes that redraw every LED."""
 from core import timing
 from core.localtime import local_seconds
 from core.native import micropython, ptr8
@@ -28,7 +28,7 @@ class Flight:
         return True, self.delay, self.frame
 
     def draw_corner_clock(self, utc):
-        # Both modules rebuild the whole RGB buffer on the next get().
+        # Each scene rebuilds the whole RGB buffer on the next get().
         if self.xres < 16 or self.yres < 12:
             return
         minute = local_seconds(utc) // 60

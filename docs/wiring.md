@@ -15,14 +15,25 @@ The drawing shows the component side with USB at the top. Numbers next to pads a
 
 | Function | Assignment in `clockpit.py` | Physical pin | Wiring |
 | --- | --- | --- | --- |
-| Mode | `modeButton = Pin(5, Pin.IN, Pin.PULL_UP)` | 7 | Momentary contact to GND; pin 8 is nearby |
-| Up / + | `plusButton = Pin(13, Pin.IN, Pin.PULL_UP)` | 17 | Momentary contact to GND; pin 18 is nearby |
-| Down / − | `minusButton = Pin(9, Pin.IN, Pin.PULL_UP)` | 12 | Momentary contact to GND; pin 13 is nearby |
+| Mode | `button_pins[2]` (GP5) | 7 | Momentary contact to GND, e.g. pin 8 |
+| Up / + | `button_pins[0]` (GP13) | 17 | Momentary contact to GND, e.g. pin 18 |
+| Down / − | `button_pins[1]` (GP9) | 12 | Momentary contact to GND, e.g. pin 13 |
 | Matrix data | `ledControlPin = 22` | 29 | GP22 to DIN, not DOUT |
 | Pico power | VSYS | 39 | Switched, regulated +5 V |
 | Shared ground | GND | 28 | Supply negative, matrix GND and Pico GND |
 
-`handle_buttons()` reads each input with `.value() == 0`. A released input is held high by its internal pull-up; pressing the button connects it to ground. No external pull-up is required. The Mode, Up and Down buttons are momentary controls; S4 is a separate latching power switch and does not use a GPIO.
+`read_buttons()` reads each input with `.value() == 0`. An internal pull-up holds a released input high. Pressing the button connects it to ground. The Mode, Up and Down buttons are momentary controls. S4 is a separate latching power switch with no GPIO connection.
+
+For a different build, edit the GPIO numbers in [clockpit.py](../clockpit.py) to match the wiring, then restart the firmware. These are the defaults.
+
+```python
+button_pins = (13, 9, 5)  # +, −, Mode
+ledControlPin = 22        # Matrix DIN
+```
+
+Choose four distinct GPIOs exposed on the board. The [Pico tab](web-panel.md#pico-status) reads these assignments from the running program. The diagram above remains a reference for the default build. Press and release each button during playback and check which counter increases. The panel cannot detect an unsoldered wire or verify the matrix's light output.
+
+The protected startup code checks **GP5** for recovery before loading `clockpit.py`. Remapping the runtime Mode button leaves this boot input on GP5.
 
 For a four-leg tactile button, the two legs on one side may already be connected internally. Use contacts that are open when released and connected only when pressed; check continuity without power. Any Pico GND pad can be used instead of the particular ground pads shown.
 

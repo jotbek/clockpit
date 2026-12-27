@@ -67,6 +67,8 @@ def capture(module_name, class_name, with_clock=False):
     duration = 12 if class_name in ('DayCycle', 'Mandelbrot', 'NetworkAddress') else 8
     if class_name in ('Pulsar', 'Tunnel'):
         duration = getattr(module, class_name).PERIOD // 1000
+    elif class_name == 'Spiral':
+        duration = module.Spiral.PERIOD / 1000
     speed = 86400 / duration if class_name == 'DayCycle' else (8 if class_name == 'Clock' else 1)
     random.seed(20261015)
     frames = []
@@ -76,7 +78,7 @@ def capture(module_name, class_name, with_clock=False):
             context.enter_context(patch.object(module, 'time', fake_time))
         animation = getattr(module, class_name)(width, height)
         next_update = 0.0
-        for index in range(duration * 12):
+        for index in range(round(duration * 12)):
             target = index / 12 * speed
             while next_update <= target + 1e-8:
                 clock.elapsed = next_update
@@ -142,7 +144,7 @@ def main():
         path = output / (class_name + '.gif')
         save_gif(frames, path)
         print('{}: {} frames, {:.0f} KiB'.format(class_name, len(frames), path.stat().st_size / 1024), flush=True)
-        if class_name in ('Pulsar', 'Tunnel'):
+        if class_name in ('Pulsar', 'Tunnel', 'Spiral'):
             frames = capture(module_name, class_name, with_clock=True)
             path = output / (class_name + 'Clock.gif')
             save_gif(frames, path)

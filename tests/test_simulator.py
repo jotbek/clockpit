@@ -226,6 +226,8 @@ class RuntimeInteractionTests(unittest.TestCase):
         for _ in range(10):
             app.handle_buttons()
         self.assertEqual(app.selected_module, previous)
+        self.assertEqual(app.read_buttons(), 3)
+        self.assertEqual(app.button_presses, [1, 1, 2])
 
     def test_hardware_repeat_deadline_survives_tick_wrap(self):
         self.assertTrue(self.runtime.stop())
@@ -245,6 +247,7 @@ class RuntimeInteractionTests(unittest.TestCase):
         tick[0] = 349000
         app.handle_buttons()
         self.assertEqual(app.selected_module, 2)
+        self.assertEqual(app.button_presses, [1, 0, 0])
 
 
 if __name__ == '__main__':

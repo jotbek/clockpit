@@ -2,8 +2,9 @@
 import unittest
 from unittest.mock import patch
 
-from animations import mod_pulsar, mod_tunnel
+from animations import mod_pulsar, mod_spiral, mod_tunnel
 from animations.mod_pulsar import Pulsar
+from animations.mod_spiral import Spiral
 from animations.mod_tunnel import Tunnel
 from core import flight, helpers, timing
 from test_stability import CheckedPointer, PERIOD, tick_diff
@@ -62,7 +63,7 @@ class FlightTests(unittest.TestCase):
             ((2026, 10, 25, 1, 0, 0), (2, 0)),
             ((2026, 12, 26, 23, 45, 50), (0, 45)),
         )
-        for cls in (Tunnel, Pulsar):
+        for cls in (Tunnel, Pulsar, Spiral):
             scene = cls(16, 16)
             for utc, hm in examples:
                 scene.frame[:] = bytes([255]) * 768
@@ -137,8 +138,15 @@ class FlightTests(unittest.TestCase):
                                     dy = scene.centers[i + 1] - scene.centers[i + 3]
                                     self.assertLess(dx * dx + dy * dy, 32 * 32)
 
+    def test_spiral_pointer_bounds_at_multiple_resolutions(self):
+        with patch.object(mod_spiral, 'ptr8', lambda buf: CheckedPointer(buf, 8)):
+            for size in ((1, 1), (2, 13), (31, 16), (16, 16), (64, 1), (64, 64)):
+                scene = Spiral(*size)
+                for phase in (0, 7, 113, 114, 255, 256):
+                    scene._render(phase)
+
     def test_invalid_dimensions_are_rejected(self):
-        for cls in (Pulsar, Tunnel):
+        for cls in (Pulsar, Tunnel, Spiral):
             for size in ((0, 1), (1, -1), (65, 16), (16, 65)):
                 with self.assertRaises(ValueError):
                     cls(*size)

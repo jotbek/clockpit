@@ -17,12 +17,16 @@ from core.health import RuntimeHealth, save_failure
 
 from core import helpers
 
+# Board wiring (GPIO numbers, not header positions). These values drive both
+# the Pin objects and the authenticated Pico map. Boot recovery still uses GP5.
+button_pins = (13, 9, 5)  # +, -, Mode
+ledControlPin = 22
+
 # LED matrix configuration
 intense = 96  # 0 - 255
 intense_step = 4
 xres = 16
 yres = 16
-ledControlPin = 22
 frame = NeoPixel(Pin(ledControlPin), xres * yres)
 frame.write()
 display = MatrixDisplay(frame, xres, yres)
@@ -32,6 +36,7 @@ clock_module = None
 control_hook = None
 ui_sleep = getattr(time, 'ui_sleep', time.sleep)
 button_mask = 0
+button_presses = [0, 0, 0]  # +, -, Mode. Count edges, not auto-repeat actions.
 plus_repeat_at = 0
 minus_repeat_at = 0
 ticks_us = getattr(time, 'ticks_us', lambda: int(time.monotonic() * 1000000))
@@ -67,10 +72,9 @@ modules = [
     ('animations.mod_networkaddress', 'NetworkAddress', xres, yres),
 ]
 
-# BUTTONS PIN configuration:
-plusButton = Pin(13, Pin.IN, Pin.PULL_UP)
-minusButton = Pin(9, Pin.IN, Pin.PULL_UP)
-modeButton = Pin(5, Pin.IN, Pin.PULL_UP)
+plusButton = Pin(button_pins[0], Pin.IN, Pin.PULL_UP)
+minusButton = Pin(button_pins[1], Pin.IN, Pin.PULL_UP)
+modeButton = Pin(button_pins[2], Pin.IN, Pin.PULL_UP)
 
 
 def request_module(index):
@@ -79,7 +83,7 @@ def request_module(index):
     pending_module = index
 
 
-_FLIGHTS = ('animations.mod_pulsar', 'animations.mod_tunnel')
+_CORNER_CLOCK = ('animations.mod_spiral', 'animations.mod_pulsar', 'animations.mod_tunnel')
 
 
 def select_module(index):
@@ -89,10 +93,10 @@ def select_module(index):
     previous_name = modules[selected_module][0]
     next_name = modules[index][0]
     current_module = None
-    if previous_name in _FLIGHTS and next_name not in _FLIGHTS:
+    if previous_name in _CORNER_CLOCK and next_name not in _CORNER_CLOCK:
         unload_module('core.flight')
-    if modules[index][1] == 'Clock' or next_name in _FLIGHTS:
-        if clock_module is not None and next_name in _FLIGHTS:
+    if modules[index][1] == 'Clock' or next_name in _CORNER_CLOCK:
+        if clock_module is not None and next_name in _CORNER_CLOCK:
             unload_module('animations.mod_clock')
         clock_module = None
         display.overlay_backup = None
@@ -291,6 +295,11 @@ def handle_control(action):
         raise ValueError('Unknown control action')
 
 
+def read_buttons():
+    return ((plusButton.value() == 0) | ((minusButton.value() == 0) << 1)
+            | ((modeButton.value() == 0) << 2))
+
+
 def handle_buttons():
     global pending_module, button_mask, plus_repeat_at, minus_repeat_at
     # Desktop commands run on the same thread that owns the active module.
@@ -301,9 +310,12 @@ def handle_buttons():
         pending_module = None
         if index != selected_module:
             select_module(index)
-    pressed = ((plusButton.value() == 0) | ((minusButton.value() == 0) << 1)
-               | ((modeButton.value() == 0) << 2))
+    pressed = read_buttons()
     edges = pressed & ~button_mask
+    if edges:
+        for i in range(3):
+            if edges & (1 << i):
+                button_presses[i] = (button_presses[i] + 1) & 0x1fffffff
     now = ticks_us()
     # Opposite buttons cancel each other. Mode advances once per press.
     if pressed & 3 == 1:
@@ -398,7 +410,7 @@ def run():
         run_stage = 'animation'
         is_full_frame, delay_ms, changes = current_module.get()
         run_stage = 'render'
-        corner_clock = mode == 2 and modules[selected_module][0] in _FLIGHTS
+        corner_clock = mode == 2 and modules[selected_module][0] in _CORNER_CLOCK
         if corner_clock:
             current_module.draw_corner_clock(time.gmtime())
         changed = display.apply(is_full_frame, changes, intense)

@@ -61,17 +61,20 @@ class MonotonicTests(unittest.TestCase):
             item.start()
             self.addCleanup(item.stop)
 
-    def test_spiral_event_survives_wrap_and_ignores_wall_clock(self):
+    def test_spiral_rotation_survives_wrap_and_ignores_long_pauses(self):
         spiral = Spiral(16, 16)
-        spiral.next_event_time = timing.ticks_add(self.now, 1000)
-        spiral.spawn_erase = Mock()
-        self.now = (self.now + 999) % PERIOD
+        first = bytes(spiral.get()[2])
+        self.now = (self.now + 180) % PERIOD
         spiral.get()
-        spiral.spawn_erase.assert_not_called()
-        self.now = (self.now + 1) % PERIOD
+        self.assertEqual(spiral.elapsed, 180)
+        self.assertNotEqual(spiral.frame, first)
+        previous = bytes(spiral.frame)
+        self.now = (self.now + 1000) % PERIOD
         spiral.get()
-        spiral.spawn_erase.assert_called_once()
-        self.assertGreater(tick_diff(spiral.next_event_time, self.now), 0)
+        self.assertEqual(spiral.frame, previous)
+        spiral.elapsed = spiral.PERIOD - 50
+        self.now = (self.now + 50) % PERIOD
+        self.assertEqual(spiral.get()[2], first)
 
     def test_maze_half_second_pause_survives_wrap(self):
         maze = Maze(16, 16)

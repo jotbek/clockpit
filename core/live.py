@@ -79,6 +79,49 @@ class FrameFeed:
         return {'seq': self.sequence, 'order': self.ORDER[:3], 'frames': result}
 
 
+def _temperature_adc():
+    if sys.platform == 'rp2':
+        try:
+            from machine import ADC
+            return ADC(getattr(ADC, 'CORE_TEMP', 4))
+        except (ImportError, AttributeError, OSError, TypeError, ValueError):
+            pass
+    return None
+
+
+def _chip_temperature(adc):
+    # Nominal 3.3 V reference and RP2 diode slope. This is a die estimate.
+    try:
+        total = 0
+        for _ in range(16):
+            total += adc.read_u16()
+        voltage = total * (3.3 / (16 * 65535))
+        celsius = 27 - (voltage - .706) / .001721
+        if -60 <= celsius <= 150:
+            return round(celsius, 1)
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+    return None
+
+
+def _wireless_inputs(wlan):
+    # No scans or GPIO configuration. On Pico W, ADC3 shares the Wi-Fi clock
+    # and is deliberately left alone. WL_GPIO2 reports VBUS presence only.
+    rssi = vbus = None
+    try:
+        value = wlan.status('rssi')
+        if isinstance(value, int) and -127 < value < 0:
+            rssi = value
+    except (AttributeError, OSError, TypeError, ValueError):
+        pass
+    try:
+        from machine import Pin
+        vbus = bool(Pin('WL_GPIO2').value())
+    except (ImportError, AttributeError, OSError, TypeError, ValueError):
+        pass
+    return rssi, vbus
+
+
 class LiveController:
     """Extend the regular controller without changing the recovery server."""
     def __init__(self, manager, pixels):
@@ -88,6 +131,37 @@ class LiveController:
         self.feed = FrameFeed(pixels)
         self.clip = self.previous = None
         self.redraw = False
+        self.adc = None if manager.preview else _temperature_adc()
+        self.temperature = self.temp_at = self.radio_at = None
+
+    def _measurements(self, info, query):
+        # Piggyback on authenticated status reads, never on the render loop.
+        now = ticks_ms()
+        if self.adc is not None:
+            if self.temp_at is None or not 0 <= ticks_diff(now, self.temp_at) < 2000:
+                self.temp_at = now
+                self.temperature = _chip_temperature(self.adc)
+            info['temperature_c'] = self.temperature
+        if query.get('hardware') != '1' or self.manager.preview or sys.platform != 'rp2':
+            return
+        if self.radio_at is None or not 0 <= ticks_diff(now, self.radio_at) < 2000:
+            self.rssi, self.vbus = _wireless_inputs(self.manager.network)
+            self.radio_at = now
+        import gc
+        app = self.app
+        # Read the existing inputs, including while paused. Never probe unused pins.
+        buttons = app.read_buttons() if hasattr(app, 'read_buttons') else None
+        info['hardware'] = {
+            'board': getattr(sys.implementation, '_machine', None),
+            'micropython': '%d.%d.%d' % sys.implementation.version[:3],
+            'rssi_dbm': self.rssi, 'vbus': self.vbus,
+            'button_pins': getattr(app, 'button_pins', None),
+            'buttons': buttons, 'presses': getattr(app, 'button_presses', None),
+            'led_pin': app.ledControlPin, 'writes': self.feed.sequence,
+            'heap_bytes': gc.mem_alloc() + gc.mem_free(),
+            'after_gc_bytes': app.health.free_after_gc,
+            'min_gc_bytes': app.health.minimum_free_after_gc,
+        }
 
     def control(self, data):
         if 'effect' in data:
@@ -190,10 +264,11 @@ class LiveController:
         if clip and (clip.size == 1 or (clip.kind == 'text' and clip.size <= 16)):
             info['fps'] = info['render_ms'] = None
         client = self.manager.server.client
-        if (client is not None and client.method == 'GET' and client.path == '/api/status'
-                and client.query.get('live') == '1'):
-            pack = client.query.get('pack') == '4' and self.app.intense <= 15
-            info['screen'] = self.feed.snapshot(client.query.get('after'), pack)
+        if client is not None and client.method == 'GET' and client.path == '/api/status':
+            self._measurements(info, client.query)
+            if client.query.get('live') == '1':
+                pack = client.query.get('pack') == '4' and self.app.intense <= 15
+                info['screen'] = self.feed.snapshot(client.query.get('after'), pack)
         return info
 
 

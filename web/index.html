@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -797,6 +797,8 @@ kbd{font:500 11px/1.3 var(--mono);letter-spacing:-.02em;color:var(--secondary);b
 .levels button small{color:var(--mute);font:11px var(--mono)}
 .levels button:before{content:"";position:absolute;bottom:0;left:0;width:var(--amount);height:3px;min-width:3px;background:var(--accent)}
 #levelHint{margin:0;font-size:13px;line-height:1.5}
+.level-sample{display:flex;align-items:center;gap:14px}
+#levelPixels{border:1px solid var(--edge);border-radius:11px;width:clamp(82px,26vw,114px);height:auto;flex:none}
 #levelApply{min-height:43px}
 @media(max-width:360px){#levelDialog{padding:15px}.adjust .level{min-width:54px}.adjust .level [data-icon]{display:none}}
 /* Keep transport controls in reach while browsing on a phone. */
@@ -955,6 +957,168 @@ body:has([data-section=control]:not([hidden])){background:radial-gradient(ellips
   .metric-open svg{top:10px;right:8px;width:11px}
 }
 @media(max-width:385px){.metric-open svg{display:none}}
+/* Device measurements use the same polling loop and chart history as FPS. */
+#metricsDialog .modes{display:flex;flex-wrap:wrap}
+#metricsDialog .seg{flex:1 0 auto;min-height:34px;padding-inline:8px}
+#chipTemp{color:var(--secondary);gap:5px;border-radius:9px;padding:7px 9px;white-space:nowrap;
+  font-weight:580;font-variant-numeric:tabular-nums}
+#chipTemp:hover{background:var(--tile);border-color:var(--stroke)}
+#chipTemp svg{color:var(--orange);height:17px}
+.nav .tab[data-tab=pico].active,.nav .tab[data-tab=pico].active svg{color:var(--live)}
+.nav .tab[data-tab=pico].active:after{background:var(--live)}
+@media(min-width:801px) and (max-width:1220px){.head{gap:15px}.nav{gap:12px}}
+@media(min-width:801px) and (max-width:930px){.head{gap:9px}.nav{gap:7px}.head #connectionText{display:none}}
+@media(max-width:800px){
+  #clock{gap:6px}#chipTemp{padding:7px 3px;gap:3px}
+  .title:has(#chipTemp:not([hidden])) .caption{display:none}
+}
+@media(max-width:425px){
+  #clock{gap:4px}#chipTemp{font-size:12px;padding:7px 1px}
+  .title:has(#chipTemp:not([hidden])){gap:2px}
+  .title:has(#chipTemp:not([hidden])) h1{font-size:clamp(16px,5vw,20px)}
+}
+@media(max-width:374px){
+  #clock:has(#chipTemp:not([hidden])) .dial svg,#chipTemp svg{display:none}
+  #clock:has(#chipTemp:not([hidden])) .dial{padding:5px}
+}
+@media(max-height:500px) and (max-width:485px){.head .nav .tab svg{display:none}}
+#hardware{display:grid;grid-template-columns:minmax(0,.84fr) minmax(0,1.16fr);
+  grid-template-areas:"hint hint" "map sensors" "map io" "map health";gap:var(--gap);grid-template-rows:auto auto 1fr auto}
+#hardware:not(:has(.banner:not([hidden]))){grid-template-areas:"map sensors" "map io" "map health";grid-template-rows:auto 1fr auto}
+#hardwareHint{grid-area:hint;margin:0}
+.sensor-pair{grid-area:sensors;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap)}
+.sensor-pair .metric{display:flex;flex-direction:column;justify-content:center}
+.sensor-pair .reading{font-size:clamp(24px,2.2vw,32px);line-height:1.15}
+.sensor-pair p{font-size:12px;margin:6px 0 0}
+.sensor-pair .spark{width:37%;bottom:32%;height:auto}
+.io-card{grid-area:io;display:flex;flex-direction:column;justify-content:space-between}
+.system-health{grid-area:health}
+.sample-stamp,.pin-orientation{color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}
+#buttonStates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0 10px}
+.io-key{display:grid;grid-template-columns:auto 1fr;gap:10px;justify-items:start;text-align:left;
+  padding:13px;border:1px solid var(--stroke);border-radius:12px;background:var(--tile)}
+.io-key strong{font-size:14px}
+.io-key code{justify-self:end;color:var(--mute);font-size:12px}
+.io-key small,.io-key .contact{grid-column:1/-1;color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}
+.io-key .contact{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--secondary);font-weight:550}
+.contact:before{content:"";height:7px;width:7px;flex:none;border-radius:50%;background:var(--mute)}
+.io-key.down{background:var(--ok);border-color:var(--live)}.down .contact{color:var(--live)}
+.down .contact:before{background:var(--live);box-shadow:0 0 10px var(--live)}
+.io-note{font-size:12px;margin-bottom:16px}
+.io-line{width:100%;text-align:left;justify-content:flex-start;border-top-color:var(--stroke);padding:13px 0;gap:12px}
+.io-line:last-child{padding-bottom:0}
+.io-icon{width:36px;height:36px;background:var(--tile);border-radius:10px;color:var(--orange)}
+#usbInput .io-icon{color:var(--warn)}
+.io-line small,.io-line strong{display:block}
+.io-line small{margin-top:5px;font-size:12px;color:var(--mute)}
+.io-line [data-icon=chevron]{color:var(--mute)}
+.io-value{margin-left:auto;font-size:13px;color:var(--secondary);font-weight:580;font-variant-numeric:tabular-nums;text-align:right}
+.io-value.present{color:var(--live)}
+.io-line:hover .io-value{color:var(--ink)}.io-key:hover{border-color:var(--mute)}
+.heap-total{display:flex;justify-content:space-between;align-items:baseline;color:var(--secondary);font-size:13px;gap:8px;margin:18px 0 9px}
+.heap-total strong,.health-list dd{color:var(--ink);font-variant-numeric:tabular-nums}
+.heap-track{height:7px;background:var(--track);border-radius:6px;overflow:hidden}
+#heapBar{display:block;height:100%;width:0;background:linear-gradient(90deg,#4a99fd,#61dfdd);transition:width .5s ease-out;border-radius:inherit}
+.health-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0 0}
+.health-list dt{font-size:12px;color:var(--mute)}.health-list dd{margin:4px 0 0;font-weight:560}
+/* The header numbers follow the component side, with USB at the top. */
+.pin-card{grid-area:map;display:flex;flex-direction:column;gap:15px;--pin-color:var(--mute)}
+#pinDetail{border:1px solid var(--stroke);border-left:3px solid var(--pin-color);padding:11px 14px;
+  min-height:82px;border-radius:10px;background:var(--tile);z-index:2}
+#pinDetail p{margin:4px 0 0;color:var(--secondary);line-height:1.45}
+.pin-card [data-kind=input]{--pin-color:#b096ff}
+.pin-card [data-kind=output]{--pin-color:#ff885d}
+.pin-card [data-kind=adc]{--pin-color:#56c5f9}
+.pin-card [data-kind=supply]{--pin-color:#ffc260}
+.pin-card [data-kind=ground]{--pin-color:#8894aa}
+.light .pin-card [data-kind=input]{--pin-color:#7651c4}
+.light .pin-card [data-kind=output]{--pin-color:#bd4414}
+.light .pin-card [data-kind=adc]{--pin-color:#0070a3}
+.light .pin-card [data-kind=supply]{--pin-color:#94600d}
+.light .pin-card [data-kind=ground]{--pin-color:#53617c}
+#pinMap{position:relative;display:grid;grid-template-columns:1fr min(42%,100% - 180px) 1fr;
+  grid-template-rows:repeat(20,minmax(25px,1fr));flex:1;margin:7px 0 0;isolation:isolate;
+  background:radial-gradient(ellipse,#219e8033,transparent 71%)}
+.pcb{grid-area:1/2/21/3;position:relative;border-radius:10px;
+  background:repeating-linear-gradient(90deg,transparent 0 9px,#81ffe909 9px 10px),linear-gradient(125deg,#206655,#134f45 42%,#125146 62%,#21715a);
+  border:1px solid #3c9279;box-shadow:0 6px 18px #0003,inset 0 0 0 3px #0e453c,inset 0 0 0 4px #7cb4a261}
+.pcb:before,.pcb:after{content:"";position:absolute;inset:4% 12% auto;height:9px;
+  background:radial-gradient(circle,#09201e 0 3px,#c6bd92 3px 4px,transparent 5px) 0 center / 10px 10px no-repeat,
+  radial-gradient(circle,#09201e 0 3px,#c6bd92 3px 4px,transparent 5px) 100% center / 10px 10px no-repeat}
+.pcb:after{top:auto;bottom:4%}
+.pcb>div{position:absolute;left:50%;transform:translateX(-50%)}
+.pcb .connector{width:42%;max-width:76px;height:10%;top:-2%;border:1px solid #7d858a;border-radius:3px 3px 6px 6px;
+  background:linear-gradient(103deg,#808f96,#dae3e8 21%,#a7b3b8 72%,#677178);box-shadow:inset 0 4px 0 #f1f3ed98,0 2px 6px #051e2373}
+.connector:after{content:"";position:absolute;inset:20% 20% 55%;border-inline:4px solid #3e474b}
+.pcb .boot-key{height:5%;top:15%;left:33%;width:17%;border-radius:4px;
+  background:radial-gradient(circle closest-side,#f7eee3 55%,#88887e 66%,transparent 80%),#202b30;box-shadow:0 0 0 2px #cdd7cf}
+.boot-key:after{content:"BOOTSEL";position:absolute;top:125%;left:50%;transform:translateX(-50%);font:8px var(--mono);color:#e6eeed}
+.pcb .die,.pcb .radio-can{display:flex;align-items:center;justify-content:center;aspect-ratio:1;letter-spacing:.03em;
+  color:#b5bfca;font:600 clamp(9px,.9vw,13px) var(--mono);border-radius:6px}
+.pcb .die{top:33%;width:55%;background:linear-gradient(145deg,#364247,#151e24);border:2px solid #121d20;
+  box-shadow:0 0 0 3px #bdc3b4,0 0 0 5px #0c403c,0 5px 12px #0005}
+.pcb .die:after{content:"";width:5px;height:5px;position:absolute;top:7%;left:7%;border-radius:50%;background:#69797d}
+.pcb .radio-can{top:61%;width:57%;background:linear-gradient(127deg,#859396,#e4e6dd 49%,#8d9f9e);flex-direction:column;gap:6px;
+  color:#465958;box-shadow:0 0 0 3px #143d39,inset 0 0 0 2px #dde2da}
+.radio-can svg{height:25px;width:25px}
+.pcb .antenna{width:43%;height:8%;bottom:3%;border:2px solid #b2cbab;border-bottom:0;border-left-width:5px}
+.pcb .antenna:after{content:"";position:absolute;inset:0 35% 20%;border:2px solid #b2cbab;border-top:0}
+.pin{position:relative;justify-content:flex-end;text-align:right;font:12px var(--mono);
+  color:var(--pin-color);padding:0 9px 0 4px;gap:7px;border-radius:6px;min-height:0}
+.pin.right{flex-direction:row-reverse;text-align:left;padding:0 4px 0 9px}
+.pin b{font:inherit;color:var(--secondary);min-width:2ch;text-align:center}
+.pin:after{content:"";position:absolute;right:-15px;width:10px;height:10px;border-radius:50%;
+  background:#132b2c;box-shadow:0 0 0 2px #ceb17b,inset 0 0 0 1px #263939}
+.pin.right:after{right:auto;left:-15px}
+.pin:is([data-kind=input],[data-kind=output]):after{background:var(--pin-color);box-shadow:0 0 0 2px #ead997,0 0 9px var(--pin-color)}
+.pin:is([data-kind=input],[data-kind=output]){font-weight:680}
+.pin .pin-signal{width:7px;height:7px;flex:none;border-radius:50%;background:var(--pin-color)}
+.pin.down .pin-signal{background:var(--live);box-shadow:0 0 8px var(--live)}
+.pin.selected,.pin:hover{background:color-mix(in srgb,var(--pin-color) 12%,transparent)}
+.pin.selected{border-color:color-mix(in srgb,var(--pin-color) 45%,transparent);color:var(--ink)}
+.pin.selected:after{box-shadow:0 0 0 2px #ffe4a3,0 0 0 5px #082924,0 0 0 7px white}
+.pin:focus-visible{outline-offset:0}
+.pin-key{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px 13px;color:var(--secondary);font-size:12px}
+.pin-help{font-size:12px;line-height:1.5}
+.pin-key span{display:inline-flex;align-items:center;gap:5px}
+.pin-key span:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--pin-color)}
+@media(min-width:801px) and (max-width:1020px){
+  #hardware{grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr)}
+  .sensor-pair .metric{padding:14px 12px}
+  .sensor-pair .metric-open svg{display:none}
+  .io-key{padding:10px;gap:8px 4px}
+}
+@media(max-width:800px){
+  #hardware,#hardware:not(:has(.banner:not([hidden]))){grid-template-columns:minmax(0,1fr);grid-template-areas:none;grid-template-rows:none}
+  #hardware>*{grid-area:auto}
+  #hardwareHint{order:-2}
+  .sensor-pair{order:-1}
+  .pin-card{order:2}
+  #pinMap{grid-template-rows:repeat(20,28px);flex:none;grid-template-columns:1fr min(42%,215px,100% - 174px) 1fr}
+  #pinDetail{position:sticky;top:7px;box-shadow:0 3px 9px #0002}
+}
+@media(max-width:540px){
+  .sensor-pair .metric{padding:14px 12px}
+  .sensor-pair .metric h3{line-height:1.3}
+  .sensor-pair .metric-open svg{display:none}
+  .sensor-pair .spark{width:28%;bottom:37%;right:9px}
+  .sensor-pair p,.io-note{font-size:11px}
+  #buttonStates{gap:6px;margin-top:13px}
+  .io-key{padding:11px 8px;gap:8px 2px}
+  .io-key strong{font-size:13px}.io-key .contact,.io-key code,.io-key small{font-size:11px}
+  .io-key .contact{gap:4px}.io-line{gap:8px}.io-value,.io-line strong{font-size:12px}
+  .io-line small,.health-list dt,.sample-stamp,.pin-orientation{font-size:11px}
+  .health-list dd,#pinDetail p,.pin-key{font-size:12px}
+  .pin-card{gap:13px}.pin{font-size:11px;gap:4px}
+}
+@media(max-width:374px){
+  .pin .pin-signal,.sensor-pair .spark,.io-line [data-icon=chevron],.sensor-pair .metric h3 svg{display:none}
+  .io-key{padding:10px 5px}.io-key .contact:before{height:5px;width:5px}
+  .io-key .contact,.io-key code,.io-key small{font-size:10px}
+  .sensor-pair p{font-size:10px}
+  #hardware .bar h2{font-size:15px}.heap-total{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){#heapBar{transition:none}}
 </style>
 </head>
 <body>
@@ -964,8 +1128,9 @@ body:has([data-section=control]:not([hidden])){background:radial-gradient(ellips
     <nav class="nav" id="nav" hidden aria-label="Clockpit">
       <button class="tab active" data-tab="control"><span data-icon="grid"></span><span data-pl="Pulpit">Dashboard</span></button>
       <button class="tab" data-tab="create"><span data-icon="wand"></span><span>Studio</span></button>
+      <button class="tab" data-tab="pico"><span data-icon="cpu"></span><span>Pico</span></button>
       <button class="tab" data-tab="files"><span data-icon="folder"></span><span data-pl="Pliki">Files</span></button>
-      <button class="tab" data-tab="service"><span data-icon="cpu"></span><span data-pl="System">System</span></button>
+      <button class="tab" data-tab="service"><span data-icon="tools"></span><span data-pl="System">System</span></button>
     </nav>
     <button id="findOpen" class="mini" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k /" hidden>
       <span data-icon="search"></span><span data-pl="Szukaj">Search</span><kbd id="findKeys">Ctrl K</kbd>
@@ -1001,7 +1166,10 @@ body:has([data-section=control]:not([hidden])){background:radial-gradient(ellips
     <div class="title">
       <div class="row"><h1 id="pageTitle"></h1><span class="chip"><span data-icon="cpu"></span><span id="deviceLabel">Pico W</span></span></div>
       <button id="projects" class="mini" hidden><span data-icon="folder"></span><span data-pl="Moje projekty">My designs</span><span class="count" id="projectCount"></span></button>
-      <div class="time" id="clock"><span class="caption" data-pl="Czas urządzenia">Device time</span><span class="dial"><span data-icon="clock"></span><time id="deviceTime">—</time></span></div>
+      <div class="time" id="clock">
+        <button id="chipTemp" hidden><span data-icon="thermo"></span><span id="chipReading"></span></button>
+        <span class="caption" data-pl="Czas urządzenia">Device time</span><span class="dial"><span data-icon="clock"></span><time id="deviceTime">—</time></span>
+      </div>
     </div>
     <div class="banner" id="offlineBanner" hidden role="status"></div>
     <div class="banner" id="updateBanner" hidden>
@@ -1198,6 +1366,74 @@ body:has([data-section=control]:not([hidden])){background:radial-gradient(ellips
         </article>
       </div>
     </section>
+    <section data-section="pico" id="hardware" hidden>
+      <div class="banner" id="hardwareHint" hidden></div>
+      <div class="sensor-pair">
+        <div class="metric" style="--color:#ff9064">
+          <h3><span data-icon="thermo"></span><span data-pl="Temperatura układu">Chip temperature</span></h3>
+          <div class="reading"><span id="temperatureStat">—</span><small>°C</small></div>
+          <p data-pl="Odczyt przybliżony · ADC4">Estimate · ADC4</p>
+          <canvas id="temperatureChart" width="240" height="84" class="spark" aria-hidden="true"></canvas>
+        </div>
+        <div class="metric" style="--color:#45ceb0">
+          <h3><span data-icon="wifi"></span><span data-pl="Sygnał Wi-Fi">Wi-Fi signal</span></h3>
+          <div class="reading"><span id="rssiStat">—</span><small>dBm</small></div>
+          <p data-pl="Siła sygnału · RSSI">Signal strength · RSSI</p>
+          <canvas id="rssiChart" width="240" height="84" class="spark" aria-hidden="true"></canvas>
+        </div>
+      </div>
+      <article class="card io-card">
+        <div class="bar"><h2 data-pl="Wejścia i wyjścia">Inputs &amp; outputs</h2><span class="sample-stamp" id="sampleStamp"></span></div>
+        <div id="buttonStates"></div>
+        <p class="io-note" data-pl="Licznik od uruchomienia. Przytrzymanie liczy się raz, a pauza zatrzymuje zliczanie.">Counts since startup. Holding a button counts once. Counting stops while paused.</p>
+        <button class="io-line" id="matrixOutput" data-pick="">
+          <span class="io-icon" data-icon="matrix"></span>
+          <span><strong data-pl="Matryca LED">LED matrix</strong><small id="writeCount"></small></span>
+          <span class="io-value" id="outputLevel">—</span><span data-icon="chevron"></span>
+        </button>
+        <button class="io-line" id="usbInput" data-pick="40">
+          <span class="io-icon" data-icon="bolt"></span>
+          <span><strong data-pl="Zasilanie USB">USB power</strong><small>VBUS · WL_GPIO2</small></span>
+          <span class="io-value" id="usbValue">—</span><span data-icon="chevron"></span>
+        </button>
+      </article>
+      <article class="card system-health">
+        <div class="bar"><h2 data-pl="Pamięć i system">Memory &amp; system</h2><span class="chip" id="cpuReading"></span></div>
+        <div class="heap-total"><span data-pl="Wolna pamięć">Free heap</span><strong id="heapReading">—</strong></div>
+        <div class="heap-track" aria-hidden="true"><i id="heapBar"></i></div>
+        <dl class="health-list">
+          <div><dt data-pl="Po zwolnieniu pamięci">After last collection</dt><dd id="gcFree">—</dd></div>
+          <div><dt data-pl="Minimum po zwolnieniu">Lowest after collection</dt><dd id="gcMin">—</dd></div>
+          <div><dt data-pl="Płytka">Board</dt><dd id="boardName">—</dd></div>
+          <div><dt>MicroPython</dt><dd id="firmwareVersion">—</dd></div>
+        </dl>
+      </article>
+      <article class="card pin-card">
+        <div class="bar">
+          <h2 id="pinHeading" data-pl="Mapa pinów">Pin map</h2>
+          <span class="pin-orientation" data-pl="Widok z góry · USB ↑">Top view · USB ↑</span>
+        </div>
+        <div id="pinDetail" aria-live="polite">
+          <strong id="pinName"></strong><p id="pinPurpose"></p>
+        </div>
+        <div id="pinMap" role="group" aria-labelledby="pinHeading">
+          <div class="pcb" aria-hidden="true">
+            <div class="connector"></div><div class="boot-key"></div>
+            <div class="die" id="chipName">RP2040</div>
+            <div class="radio-can"><span data-icon="wifi"></span>CYW43</div>
+            <div class="antenna"></div>
+          </div>
+        </div>
+        <div class="pin-key">
+          <span data-kind="input" data-pl="Przyciski">Buttons</span>
+          <span data-kind="output" data-pl="Matryca">Matrix</span>
+          <span data-kind="adc">ADC</span>
+          <span data-kind="supply" data-pl="Zasilanie">Power</span>
+          <span data-kind="ground">GND</span>
+        </div>
+        <p class="pin-help" data-pl="Wybierz pin, aby sprawdzić jego funkcję. Przypisania GPIO pobieramy z firmware. Pico odczytuje przyciski i obecność zasilania USB. Nie wykrywa przebiegu przewodów.">Select a pin to see its function. GPIO assignments come from the firmware. The Pico reads the buttons and USB power presence. It cannot trace physical wiring.</p>
+      </article>
+    </section>
     <section data-section="files" hidden>
       <div class="splits">
         <article class="card">
@@ -1250,7 +1486,7 @@ body:has([data-section=control]:not([hidden])){background:radial-gradient(ellips
       </article>
       <article class="card">
         <h2><span data-icon="shield"></span><span data-pl="Odzyskiwanie dostępu">Recovery access</span></h2>
-        <p data-pl="Przytrzymaj przycisk Mode podczas włączania zasilania. Panel serwisowy używa tej samej sieci Wi-Fi i hasła.">Hold Mode during power-up. The recovery panel uses the same Wi-Fi and password.</p>
+        <p data-pl="Przytrzymaj przycisk na GP5 (domyślnie Mode) podczas włączania zasilania. Panel serwisowy używa tej samej sieci Wi-Fi i hasła.">Hold the button on GP5 (Mode by default) during power-up. The recovery panel uses the same Wi-Fi and password.</p>
         <p class="help" data-pl="Po błędzie aplikacji lub niepotwierdzonej aktualizacji zegar próbuje uruchomić się w trybie serwisowym.">Clockpit attempts service mode after an application error or an unconfirmed update.</p>
       </article>
       <article class="card">
@@ -1335,13 +1571,15 @@ body:has([data-section=control]:not([hidden])){background:radial-gradient(ellips
 </template>
 <dialog id="metricsDialog" aria-labelledby="metricsTitle">
   <div class="bar">
-    <h2 id="metricsTitle" data-pl="Wydajność zegara">Clock performance</h2>
+    <h2 id="metricsTitle" data-pl="Pomiary zegara">Clock measurements</h2>
     <button class="icon soft" id="metricsClose"><span data-icon="close"></span></button>
   </div>
   <div class="modes">
     <button class="seg" data-plot="fps">FPS</button>
     <button class="seg" data-plot="render" data-pl="Rysowanie">Rendering</button>
     <button class="seg" data-plot="memory" data-pl="Pamięć">Memory</button>
+    <button class="seg" data-plot="temperature">°C</button>
+    <button class="seg" data-plot="rssi">Wi-Fi</button>
   </div>
   <div class="plot-caption">
     <strong id="plotNow"></strong><span id="plotLabel"></span>
@@ -1382,7 +1620,10 @@ body:has([data-section=control]:not([hidden])){background:radial-gradient(ellips
       <span>/ 255</span><output id="levelPercent" for="levelValue"></output>
     </div>
     <div class="levels" id="levels"></div>
-    <p id="levelHint" data-pl="Wybierz skrót lub wpisz wartość od 0 do 255. Zmiana trafi na zegar po zatwierdzeniu.">Pick a shortcut or enter a value from 0 to 255. Apply to send the change to your clock.</p>
+    <div class="level-sample">
+      <canvas id="levelPixels" width="224" height="224" hidden aria-hidden="true"></canvas>
+      <p id="levelHint" data-pl="Wybierz skrót lub wpisz wartość od 0 do 255. Zmiana trafi na zegar po zatwierdzeniu.">Pick a shortcut or enter a value from 0 to 255. Apply to send the change to your clock.</p>
+    </div>
     <button class="btn primary" type="submit" id="levelApply"><span data-icon="check"></span><span data-pl="Zastosuj">Apply</span></button>
   </form>
 </dialog>
@@ -1415,6 +1656,9 @@ body:has([data-section=control]:not([hidden])){background:radial-gradient(ellips
 const $=id=>document.getElementById(id);
 const all=selector=>Array.from(document.querySelectorAll(selector));
 const paths={
+  thermo:'M14 13.5V5a3 3 0 0 0-6 0v8.5a5 5 0 1 0 6 0ZM11 9v8m0-1.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 1 0 0-3ZM17 5h3m-3 4h2',
+  wifi:'M2 8a16 16 0 0 1 20 0M5 11.5a11 11 0 0 1 14 0M8 15a6.5 6.5 0 0 1 8 0M12 18a1 1 0 1 1 0 2 1 1 0 1 1 0-2Z',
+  chevron:'m9 6 6 6-6 6',
   search:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5',
   enter:'M20 5v10H4m6-6-6 6 6 6',
   check:'m5 12 4 4L19 6',
@@ -1497,7 +1741,8 @@ function getPref(name,fallback){
 function savePref(name,value){
   try{localStorage.setItem('clockpit-'+name,value)}catch(e){}
 }
-let pl=getPref('language','pl')==='pl',light=getPref('theme','dark')==='light';
+let pl=getPref('language',navigator.language.toLowerCase().startsWith('pl')?'pl':'en')==='pl';
+let light=getPref('theme','dark')==='light';
 let feed=getPref('feed','on'),starsOnly=false,favorites=new Set();
 try{favorites=new Set(JSON.parse(getPref('favorites','[]')))}catch(e){}
 const tr=(a,b)=>pl?a:b;
@@ -1510,9 +1755,13 @@ all('[data-icon]').forEach(el=>icon(el,el.dataset.icon));
 const labels=all('[data-pl]').map(el=>[el,el.dataset.pl,el.textContent]);
 
 // Render the actual GRB/RGB bytes after wiring and brightness have been applied.
-// Map dim LEDs to a visible range, preserving black and the relative channels.
+// One fixed response curve for the whole 0–255 range. Never auto-expose a
+// dim frame to the current brightness limit: those bytes are already scaled.
 const matrix=$('matrix').getContext('2d',{alpha:false}),halo=$('halo').getContext('2d');
 const glow=halo.createImageData(16,16);
+const channels=Float32Array.from({length:256},(_,i)=>Math.pow(i,.76));
+const emission=Uint8Array.from(channels,(_,i)=>Math.round(206*Math.pow(i/255,.30)));
+const levelPixels=$('levelPixels').getContext('2d',{alpha:false});
 const tiles=[];
 for(let y=0;y<16;y++)for(let x=0;x<16;x++){
   const path=new Path2D(),cx=20+(x+.5)*47.5,cy=20+(y+.5)*47.5;
@@ -1520,27 +1769,30 @@ for(let y=0;y<16;y++)for(let x=0;x<16;x++){
   tiles.push({path,cx,cy,index:3*(16*y+(y%2?x:15-x))});
 }
 let hasFrame=false,lastPixels=null,sequence=null,frameTimers=[],previousPacket=0,frameTimes=[],screenAvailable=null;
-function paint(raw='',order=[0,1,2],brightness=255){
-  lastPixels=raw?{raw,order,brightness}:null;
+function drawPixels(){
+  const {raw,order,brightness}=lastPixels||{raw:'',order:[0,1,2],brightness:0};
+  const precise=$('levelDialog').open&&$('levelValue').validity.valid;
+  const target=precise?$('levelValue').valueAsNumber:editing?Number($('brightness').value):brightness;
+  // Only an unsent local preview needs rescaling. Always start with the
+  // last real write, even if a new packet arrives in the middle of a drag.
+  const scale=brightness?target/brightness:1;
   matrix.fillStyle='#080a0e';
   matrix.fillRect(0,0,800,800);
-  const ceiling=Math.max(brightness,1);
-  const exposure=181+74*Math.sqrt(ceiling/255);
-  const map=new Uint8ClampedArray(256);
-  for(let n=1;n<256;n++)map[n]=Math.min(255,exposure*Math.pow(n/ceiling,.76));
   for(let i=0;i<256;i++){
     const {path,cx,cy,index}=tiles[i];
-    const r=map[raw.charCodeAt(index+order[0])]||0;
-    const g=map[raw.charCodeAt(index+order[1])]||0;
-    const b=map[raw.charCodeAt(index+order[2])]||0;
-    const peak=Math.max(r,g,b),p=i*4;
+    const red=raw.charCodeAt(index+order[0])||0;
+    const green=raw.charCodeAt(index+order[1])||0;
+    const blue=raw.charCodeAt(index+order[2])||0;
+    const high=Math.max(red,green,blue),p=i*4;
+    const peak=emission[Math.min(255,Math.round(high*scale))],gain=high?peak/channels[high]:0;
+    const r=channels[red]*gain,g=channels[green]*gain,b=channels[blue]*gain;
     glow.data[p]=r;glow.data[p+1]=g;glow.data[p+2]=b;glow.data[p+3]=255;
     if(peak){
       const color=(k,l)=>'rgb('+[r,g,b].map(v=>Math.round(v*k+peak*l+6)).join(',')+')';
       const gradient=matrix.createRadialGradient(cx,cy-2,0,cx,cy,29);
-      gradient.addColorStop(0,color(1.09,.20));
-      gradient.addColorStop(.64,color(1,.055));
-      gradient.addColorStop(1,color(.72,.02));
+      gradient.addColorStop(0,color(1,.16));
+      gradient.addColorStop(.64,color(.91,.055));
+      gradient.addColorStop(1,color(.66,.02));
       matrix.fillStyle=gradient;
     }else matrix.fillStyle='#191d24';
     matrix.fill(path);
@@ -1550,11 +1802,19 @@ function paint(raw='',order=[0,1,2],brightness=255){
   halo.putImageData(glow,0,0);
   matrix.save();
   matrix.globalCompositeOperation='lighter';
-  matrix.globalAlpha=.27;
+  matrix.globalAlpha=.22;
   matrix.imageSmoothingEnabled=true;
   matrix.drawImage($('halo'),20,20,760,760);
   matrix.restore();
   mirrorFrame();
+  if($('levelDialog').open){
+    $('levelPixels').hidden=!precise||!brightness||!online;
+    if(!$('levelPixels').hidden)levelPixels.drawImage($('matrix'),0,0,224,224);
+  }
+}
+function paint(raw='',order=[0,1,2],brightness=255){
+  lastPixels=raw?{raw,order,brightness}:null;
+  drawPixels();
   if(raw){
     hasFrame=true;
     const now=performance.now();
@@ -1620,6 +1880,7 @@ function screenState(){
   let tag=feed==='eco'?'Eco':tr('Na żywo','Live'),message='';
   if(s.preview)tag=tr('Demo','Demo');
   if(s.paused)tag=tr('Pauza','Paused');
+  if(editing)tag=tr('Podgląd','Preview');
   if(!hasFrame)message=tr('Czekam na pierwszą klatkę…','Waiting for the first frame…');
   if(!hasFrame&&s.preview)message=tr('Podgląd demo obejmuje wbudowane animacje.','Only built-in animations run in demo mode.');
   if(screenAvailable===false)message=tr('Aby włączyć podgląd, zaktualizuj oprogramowanie Pico.','Update the Pico firmware to enable live preview.');
@@ -1955,7 +2216,7 @@ all('[data-feed]').forEach(btn=>btn.onclick=()=>{
 });
 
 // Keep rolling measurements only in this tab. The time comes from the Pico RTC.
-const historyData={fps:[],render:[],memory:[]};
+const historyData={fps:[],render:[],memory:[],temperature:[],rssi:[]};
 function plot(id,value,add){
   const values=historyData[id],canvas=$(id+'Chart');
   if(value==null)values.length=0;
@@ -1964,7 +2225,7 @@ function plot(id,value,add){
   const ctx=canvas.getContext('2d'),color=canvas.parentElement.style.getPropertyValue('--color');
   ctx.clearRect(0,0,240,84);
   if(!values.length)return;
-  const lo=Math.min(...values),hi=Math.max(...values),span=Math.max(hi-lo,hi*.05,.01);
+  const lo=Math.min(...values),hi=Math.max(...values),span=Math.max(hi-lo,Math.abs(hi)*.05,.01);
   const x=i=>values.length<2?228:8+220*i/(values.length-1);
   const y=v=>42-60*(v-(lo+hi)/2)/span;
   const last=values.length-1;
@@ -1984,10 +2245,11 @@ function plot(id,value,add){
 const metrics=(()=>{
   const dialog=$('metricsDialog'),canvas=$('historyPlot'),ctx=canvas.getContext('2d');
   const controls=all('[data-plot]');
-  const names={fps:['Płynność animacji','Frame rate'],render:['Czas renderowania','Render time'],memory:['Wolna pamięć','Free memory']};
-  const units={fps:'FPS',render:'ms',memory:'KiB'};
-  const colors={fps:'#ff8359',render:'#b29aff',memory:'#54bdff'};
-  const day={fps:'#b83a0e',render:'#6e42c0',memory:'#00699c'};
+  const names={fps:['Płynność animacji','Frame rate'],render:['Czas renderowania','Render time'],memory:['Wolna pamięć','Free memory'],
+    temperature:['Temperatura układu','Chip temperature'],rssi:['Sygnał Wi-Fi','Wi-Fi signal']};
+  const units={fps:'FPS',render:'ms',memory:'KiB',temperature:'°C',rssi:'dBm'};
+  const colors={fps:'#ff8359',render:'#b29aff',memory:'#54bdff',temperature:'#ff9064',rssi:'#45ceb0'};
+  const day={fps:'#b83a0e',render:'#6e42c0',memory:'#00699c',temperature:'#b83a0e',rssi:'#09754d'};
   let selected='fps';
   function draw(){
     const values=historyData[selected],count=values.length;
@@ -2003,6 +2265,8 @@ const metrics=(()=>{
     put('metricNote',!count?tr('Czekam na pomiary z zegara.','Waiting for measurements from the clock.'):
       selected==='fps'?tr('Klatki na sekundę na matrycy. Podgląd w przeglądarce pobiera tylko część klatek.','Frames per second on the matrix. The browser receives a sample of these frames.'):
       selected==='render'?tr('Średni czas przygotowania klatki i wysłania jej do diod.','Average time to render a frame and send it to the LEDs.'):
+      selected==='temperature'?tr('Przybliżona temperatura układu Pico z wewnętrznego czujnika ADC4. Temperatura otoczenia może być inna.','Estimated chip temperature from the internal ADC4 sensor. Room temperature can differ.'):
+      selected==='rssi'?tr('Siła sygnału Wi-Fi odbieranego przez Pico. Wartość bliższa zeru oznacza silniejszy sygnał.','Wi-Fi signal received by the Pico. A value closer to zero means a stronger signal.'):
       tr('Wolna pamięć MicroPythona. Skoki po zwolnieniu nieużywanych obiektów są normalne.','Free MicroPython heap. Jumps are normal after unused objects are collected.'));
     const lo=Math.min(...values),hi=Math.max(...values);
     put('plotLow',count?format(lo):'—');put('plotHigh',count?format(hi):'—');
@@ -2013,7 +2277,7 @@ const metrics=(()=>{
       ctx.beginPath();ctx.moveTo(12,10+i*60);ctx.lineTo(948,10+i*60);ctx.stroke();
     }
     if(!count)return;
-    const span=Math.max(hi-lo,.05*hi,.01);
+    const span=Math.max(hi-lo,.05*Math.abs(hi),.01);
     const x=i=>count>1?12+i*936/(count-1):480;
     const y=v=>130-206*(v-(lo+hi)/2)/span;
     ctx.beginPath();ctx.moveTo(x(0),y(values[0]));
@@ -2039,6 +2303,8 @@ const metrics=(()=>{
       const id=button.dataset.plot,open=$(id+'Chart').nextElementSibling;
       const title=tr(...names[id]);
       label(open,title+' · '+tr('Pokaż statystyki','View statistics'));
+      label(button,title);
+      button.hidden=(id==='temperature'||id==='rssi')&&!historyData[id].length&&!(dialog.open&&selected===id);
       open.disabled=button.disabled=!historyData[id].length;
     }
     label($('metricsClose'),tr('Zamknij','Close'));
@@ -2052,6 +2318,162 @@ function duration(n){
   return h?h+' h '+m+' min':m?m+' min '+n%60+' s':n+' s';
 }
 const two=x=>String(x).padStart(2,'0');
+// Read-only header map. Never infer an electrical level from a pin assignment.
+const hardware=(()=>{
+  // Physical order, with USB at the top. The right edge runs from 40 to 21.
+  const names=['','GP0','GP1','GND','GP2','GP3','GP4','GP5','GND','GP6','GP7','GP8','GP9','GND',
+    'GP10','GP11','GP12','GP13','GND','GP14','GP15','GP16','GP17','GND','GP18','GP19','GP20','GP21',
+    'GND','GP22','RUN','GP26','GP27','AGND','GP28','ADC_VREF','3V3','3V3_EN','GND','VSYS','VBUS'];
+  const pins=[],legends=['+','−','Mode'];
+  const physical=gpio=>Number.isInteger(gpio)?names.indexOf('GP'+gpio):-1;
+  let selected=1,readings=null,inputs=[],output=-1,wiring='';
+  function role(n){
+    if(inputs.includes(n))return 'input';
+    if(n===output)return 'output';
+    if(names[n].endsWith('GND'))return 'ground';
+    if([31,32,34,35].includes(n))return 'adc';
+    if(n>35)return 'supply';
+    return 'gpio';
+  }
+  function contact(i){
+    return !Number.isInteger(readings?.buttons)?null:!!(readings.buttons&(1<<i));
+  }
+  function usb(){
+    return typeof readings?.vbus!=='boolean'?'—':readings.vbus?tr('Obecne','Present'):tr('Brak','Absent');
+  }
+  function description(n){
+    const i=inputs.indexOf(n);
+    if(i>=0){
+      const value=contact(i);
+      return tr('Przycisk ','Button ')+legends[i]+' · '+tr('wejście z podciąganiem','pull-up input')+'. '+
+        (value===null?tr('Naciśnięcie zwiera pin do masy.','Pressing connects the pin to ground.'):
+          value?tr('Wciśnięty (LOW).','Pressed (LOW).'):tr('Zwolniony (HIGH).','Released (HIGH).'));
+    }
+    if(n===output)return tr('Wyjście danych do DIN matrycy 16 × 16. Licznik pokazuje zapisy z Pico, bez potwierdzenia z diod.',
+      'Data output to DIN on the 16 × 16 matrix. The count tracks Pico writes. The LEDs send no feedback.');
+    if(n===40)return tr('Zasilanie na wejściu USB. WL_GPIO2 wykrywa obecność VBUS.','USB supply input. WL_GPIO2 detects VBUS presence.')+(readings?.vbus==null?'':' '+usb());
+    if(n===39)return tr('Zasilanie systemu. Pomiar VSYS współdzieli linię z Wi-Fi i jest wyłączony.',
+      'System supply. Voltage sampling is off because VSYS sensing shares a line with Wi-Fi.');
+    if(n===37)return tr('Wejście sterujące regulatorem 3,3 V.','Enable input for the 3.3 V regulator.');
+    if(n===36)return tr('Wyjście zasilania 3,3 V.','Regulated 3.3 V output.');
+    if(n===35)return tr('Napięcie odniesienia przetwornika analogowo-cyfrowego.','Analog-to-digital converter reference voltage.');
+    if(n===33)return tr('Masa analogowa przetwornika ADC.','Analog ground for the ADC.');
+    if(n===30)return tr('Wejście resetu mikrokontrolera.','Microcontroller reset input.');
+    if(role(n)==='ground')return tr('Wspólna masa Pico, przycisków i matrycy.','Common ground for the Pico, buttons and matrix.');
+    if(!readings?.button_pins)return tr('Brak danych z firmware o przypisaniu tego GPIO.','No GPIO assignments reported by the firmware.');
+    if(role(n)==='adc')return 'ADC'+(Number(names[n].slice(2))-26)+' · '+tr('Wejście analogowe. Clockpit nie ma tu skonfigurowanego czujnika.',
+      'Analog input. Clockpit has no sensor configured here.');
+    return tr('Pin GPIO bez przypisanej funkcji w Clockpicie. Stan elektryczny nie jest odczytywany.',
+      'GPIO with no assigned Clockpit function. Its electrical level is not sampled.');
+  }
+  function detail(){
+    $('pinDetail').dataset.kind=role(selected);
+    put('pinName','Pin '+selected+' · '+names[selected]);
+    put('pinPurpose',description(selected));
+  }
+  function select(n,reveal=false){
+    for(const id of [selected,n]){
+      const button=pins[id],active=id===n;
+      button.tabIndex=active?0:-1;
+      button.classList.toggle('selected',active);
+      button.setAttribute('aria-pressed',String(active));
+    }
+    selected=n;detail();
+    if(reveal){
+      pins[n].focus({preventScroll:true});
+      $('pinHeading').scrollIntoView({block:'start',behavior:reduced.matches?'instant':'smooth'});
+    }
+  }
+  for(let n=1;n<=40;n++){
+    const button=document.createElement('button'),right=n>20;
+    button.className=right?'pin right':'pin';
+    button.dataset.pin=n;button.dataset.kind=role(n);
+    button.style.gridArea=(right?41-n:n)+' / '+(right?3:1);
+    const number=document.createElement('b');number.textContent=n;
+    button.append(names[n],number);
+    button.tabIndex=-1;
+    button.onclick=()=>select(n);
+    button.onkeydown=e=>{
+      const row=right?41-n:n;
+      const next={ArrowDown:row<20?n+(right?-1:1):n,ArrowUp:row>1?n+(right?1:-1):n,
+        ArrowLeft:row,ArrowRight:41-row,Home:right?40:1,End:right?21:20};
+      if(!Object.hasOwn(next,e.key))return;
+      e.preventDefault();select(next[e.key]);pins[selected].focus();
+    };
+    pins[n]=button;$('pinMap').append(button);
+  }
+  for(const i of [2,1,0]){
+    const button=document.createElement('button'),name=document.createElement('strong'),code=document.createElement('code');
+    const signal=document.createElement('span'),count=document.createElement('small');
+    button.className='io-key';button.id='key'+i;button.dataset.pick='';
+    name.textContent=legends[i];code.id='inputPin'+i;
+    signal.className='contact';signal.id='signal'+i;count.id='presses'+i;
+    button.append(name,code,signal,count);$('buttonStates').append(button);
+  }
+  all('[data-pick]').forEach(button=>button.onclick=()=>select(Number(button.dataset.pick),true));
+  select(selected);
+  function mapPins(h){
+    const next=JSON.stringify([h?.button_pins,h?.led_pin]);
+    if(wiring===next)return;
+    wiring=next;
+    output=physical(h?.led_pin);
+    inputs=legends.map((_,i)=>physical(h?.button_pins?.[i]));
+    for(let n=1;n<=40;n++){
+      const button=pins[n];
+      button.dataset.kind=role(n);
+      button.classList.remove('down');
+      button.querySelector('.pin-signal')?.remove();
+      if(inputs.includes(n)||n===output){
+        const mark=document.createElement('span');mark.className='pin-signal';button.prepend(mark);
+      }
+    }
+    inputs.forEach((n,i)=>{
+      put('inputPin'+i,n>0?names[n]:'—');
+      $('key'+i).disabled=n<1;
+      $('key'+i).dataset.pick=n;
+    });
+    $('matrixOutput').disabled=output<1;
+    $('matrixOutput').dataset.pick=output;
+    select(output>0?output:1);
+  }
+  function sync(s,loading=false){
+    const h=readings=s.hardware||null;
+    mapPins(h);
+    const hint=s.service?tr('Pomiary sprzętowe są dostępne po wyjściu z trybu serwisowego.','Exit service mode to see hardware readings.'):
+      s.preview?(h?tr('Demo · przykładowe dane sprzętowe.','Demo · sample hardware readings.'):
+      tr('Symulator pokazuje mapę połączeń. Odczyty są dostępne na fizycznym Pico.','The simulator shows the wiring map. Sensor readings require a physical Pico.')):
+      h?'':loading?'':tr('Ta wersja firmware nie przesyła danych sprzętowych.','This firmware does not report hardware measurements.');
+    $('hardwareHint').hidden=!hint;put('hardwareHint',hint);
+    const t=s.clock_seconds;
+    put('sampleStamp',loading&&!h?tr('Pobieram…','Reading…'):h&&t!=null?
+      tr('Pomiar · ','Sample · ')+[Math.floor(t/3600),Math.floor(t/60)%60,t%60].map(two).join(':'):'');
+    for(let i=0;i<3;i++){
+      const n=inputs[i],down=contact(i),count=h?.presses?.[i];
+      const key=$('signal'+i).parentElement;
+      put('signal'+i,down===null?'—':down?tr('Wciśnięty','Pressed'):tr('Zwolniony','Released'));
+      put('presses'+i,tr('Naciśnięcia','Presses')+' · '+(Number.isInteger(count)?count:'—'));
+      key.classList.toggle('down',!!down);
+      if(n>0)pins[n].classList.toggle('down',!!down);
+    }
+    const writes=Number.isInteger(h?.writes)?h.writes.toLocaleString(pl?'pl-PL':'en-US'):'—';
+    put('writeCount',(output>0?names[output]:'—')+' · '+tr('Zapisy','Writes')+' '+writes);
+    put('outputLevel',s.service?'—':tr('Jasność ','Brightness ')+Math.round(s.brightness*100/255)+'%');
+    put('usbValue',usb());$('usbValue').classList.toggle('present',h?.vbus===true);
+    const kib=value=>Number.isFinite(value)?(value/1024).toLocaleString(pl?'pl-PL':'en-US',{maximumFractionDigits:1}):'—';
+    put('cpuReading',Number.isFinite(s.cpu_mhz)?s.cpu_mhz+' MHz':s.preview?'Demo':'—');
+    put('heapReading',kib(s.free_bytes)+' / '+kib(h?.heap_bytes)+' KiB');
+    const share=h?.heap_bytes&&Number.isFinite(s.free_bytes)?Math.min(1,Math.max(0,s.free_bytes/h.heap_bytes)):0;
+    $('heapBar').style.width=100*share+'%';
+    put('gcFree',Number.isFinite(h?.after_gc_bytes)?kib(h.after_gc_bytes)+' KiB':'—');
+    put('gcMin',Number.isFinite(h?.min_gc_bytes)?kib(h.min_gc_bytes)+' KiB':'—');
+    put('boardName',h?.board||'—');
+    put('firmwareVersion',h?.micropython||'—');
+    put('chipName',h?.board?.match(/RP2[0-9]{3}/)?.[0]||'Pico');
+    for(let n=1;n<=40;n++)label(pins[n],'Pin '+n+' · '+names[n]+' · '+description(n));
+    detail();
+  }
+  return {sync};
+})();
 function tick(){
   if(!state||!online||document.hidden)return;
   const elapsed=Math.floor((performance.now()-sampleAt)/1000);
@@ -2071,13 +2493,19 @@ setInterval(tick,250);
 function stats(s){
   const add=chartTime<0||s.uptime_seconds-chartTime>=2;
   if(add)chartTime=s.uptime_seconds;
-  const values={fps:s.paused?null:s.fps,render:s.paused?null:s.render_ms,memory:s.free_bytes==null?null:s.free_bytes/1024};
+  const temperature=Number.isFinite(s.temperature_c)?s.temperature_c:null;
+  const values={fps:s.paused?null:s.fps,render:s.paused?null:s.render_ms,memory:s.free_bytes==null?null:s.free_bytes/1024,
+    temperature,rssi:Number.isFinite(s.hardware?.rssi_dbm)?s.hardware.rssi_dbm:null};
   for(const [id,value] of Object.entries(values)){
-    const text=value==null?'—':Number(value).toFixed(id==='render'?2:1);
+    const text=value==null?'—':Number(value).toFixed(id==='render'?2:id==='rssi'?0:1);
     put(id+'Stat',pl?text.replace('.',','):text);
-    plot(id,value,add);
+    plot(id,value,add||!historyData[id].length);
   }
   metrics.sync();
+  $('chipTemp').hidden=temperature===null||tab!=='control';
+  put('chipReading',$('temperatureStat').textContent+' °C');
+  label($('chipTemp'),tr('Temperatura układu · Stan Pico','Chip temperature · Pico status')+' · '+$('chipReading').textContent);
+  if(tab==='pico')hardware.sync(s);
   $('clock').hidden=s.clock_seconds==null;
   put('cpuStat',s.cpu_mhz?s.cpu_mhz+' MHz':s.preview?'Demo':'');
   if(frameTimes.length>4){
@@ -2097,9 +2525,15 @@ function connection(ok){
   $('offlineBanner').hidden=ok||!state;
   put('offlineBanner',restarting?tr('Trwa ponowne uruchamianie. Panel połączy się automatycznie.','Restarting. The panel will reconnect automatically.'):
     tr('Utracono połączenie. Widoczne są ostatnie pomiary. Ponawiam próbę…','Connection lost. Showing the last measurements. Retrying…'));
-  if(!ok){stopShow();stopFrames();screenState();disableControls()}
+  if(!ok){stopShow();stopFrames();cancelBrightness();screenState();disableControls()}
 }
 let editing=false;
+function cancelBrightness(){
+  if(!editing||busy)return;
+  editing=false;
+  if(state){$('brightness').value=state.brightness;showBrightness();screenState();dockState()}
+  if(lastPixels)drawPixels();
+}
 function showBrightness(){
   const raw=Number($('brightness').value),pct=Math.round(raw*100/255);
   put('brightnessPercent',pct);put('brightnessRaw',raw+' / 255');
@@ -2182,7 +2616,7 @@ function displayState(){
   stats(s);screenState();disableControls();
 }
 function setTitle(){
-  const title={control:tr('Panel sterowania','Control panel'),create:tr('Studio pikseli','Pixel studio'),files:tr('Pliki i aktualizacje','Files & updates'),service:tr('System','System')}[tab];
+  const title={control:tr('Panel sterowania','Control panel'),create:tr('Studio pikseli','Pixel studio'),pico:tr('Stan Pico','Pico status'),files:tr('Pliki i aktualizacje','Files & updates'),service:tr('System','System')}[tab];
   $('projects').hidden=tab!=='create';
   put('pageTitle',title);
   document.title=title+' · Clockpit';
@@ -2262,6 +2696,7 @@ if('IntersectionObserver' in window){
   visibility.observe($('stage'));
 }
 function statusUrl(){
+  if(tab==='pico')return '/api/status?hardware=1';
   if(!liveView())return '/api/status';
   return '/api/status?live=1&pack=4'+(sequence==null||feed==='eco'||!stageVisible?'':'&after='+sequence);
 }
@@ -2318,8 +2753,10 @@ function setTab(name){
   });
   all('[data-section]').forEach(s=>s.hidden=s.dataset.section!==name);
   $('toast').hidden=true;workshop.tabChanged();
+  $('chipTemp').hidden=name!=='control'||!Number.isFinite(state?.temperature_c);
+  if(name==='pico')hardware.sync(state,true);
   if(name==='files')loadFiles();
-  if(name==='control'){stageVisible=true;sequence=null;schedule(0)}else schedule(2100);
+  if(name==='control'){stageVisible=true;sequence=null;schedule(0)}else schedule(name==='pico'?0:2100);
   dockState();
 }
 function logout(){
@@ -2377,7 +2814,9 @@ async function action(work,{reset=false,list=false}={}){
   }catch(e){toast(e.message,true)}
   finally{
     if(session===generation){
-      busy=false;editing=false;sequence=null;disableControls();$('logout').disabled=false;
+      busy=false;
+      if(!ok)cancelBrightness();
+      editing=false;sequence=null;disableControls();$('logout').disabled=false;
       if(restarting)schedule(3400);
       else{
         await refresh();
@@ -2394,15 +2833,20 @@ async function control(data,automatic=false){
 }
 $('loginForm').onsubmit=e=>{e.preventDefault();login()};
 $('retry').onclick=connect;
+$('chipTemp').onclick=()=>document.querySelector('[data-tab=pico]').click();
 $('logout').onclick=logout;
 all('[data-tab]').forEach(b=>b.onclick=()=>{
   if(phoneLayout.matches)window.scrollTo(0,0);
   setTab(b.dataset.tab);
 });
 all('[data-mode]').forEach(b=>b.onclick=()=>control({mode:Number(b.dataset.mode)}));
-$('brightness').oninput=()=>{editing=true;showBrightness()};
+$('brightness').oninput=()=>{
+  editing=true;showBrightness();screenState();dockState();
+  if(lastPixels)drawPixels();
+};
 $('brightness').onchange=()=>control({brightness:Number($('brightness').value)});
-$('brightness').onpointercancel=()=>{editing=false;displayState()};
+$('brightness').onpointercancel=$('brightness').onblur=cancelBrightness;
+$('brightness').onpointerup=()=>setTimeout(cancelBrightness,0);
 $('dimmer').onclick=()=>control({brightness:Math.max(0,state.brightness-1)});
 $('brighter').onclick=()=>control({brightness:Math.min(255,state.brightness+1)});
 $('previous').onclick=()=>choose(-1);$('next').onclick=()=>choose(1);
@@ -2500,7 +2944,8 @@ const finder=(()=>{
     modules.filter(m=>!favorites.has(m.name)).forEach(addModule);
     for(const button of all('[data-tab]')){
       const title=button.textContent.trim();
-      const names={control:'pulpit dashboard',create:'studio piksele pixels napis text',files:'pliki files',service:'system'};
+      const names={control:'pulpit dashboard',create:'studio piksele pixels napis text',
+        pico:'pico status hardware gpio piny pins czujniki sensors temperatura temperature wifi rssi usb adc',files:'pliki files',service:'system'};
       add(title,'',names[button.dataset.tab],tr('W panelu','Navigation'),()=>button.click(),{icon:button.querySelector('[data-icon]').dataset.icon});
     }
     dialog.showModal();filter();query.focus();
@@ -2539,6 +2984,7 @@ const levelEditor=(()=>{
     put('levelPercent',valid?Math.round(value*100/255)+'%':'—');
     for(const button of $('levels').children)pressed(button,valid&&value===Number(button.value));
     $('levelApply').disabled=!valid||$('levelOpen').disabled;
+    drawPixels();
   }
   for(const n of [3,5,9,20,38,64]){
     const button=document.createElement('button'),fine=document.createElement('small');
@@ -2553,6 +2999,7 @@ const levelEditor=(()=>{
     if(matchMedia('(pointer:fine)').matches){input.focus();input.select()}
   };
   $('levelClose').onclick=()=>dialog.close();
+  dialog.onclose=drawPixels;
   input.oninput=sync;
   $('levelForm').onsubmit=e=>{
     e.preventDefault();
@@ -2579,7 +3026,8 @@ function dockState(){
   $('miniShell').hidden=!pixels;$('miniFallback').hidden=pixels;
   put('miniName',$('moduleStat').textContent);
   const info=!online?'Offline':state.paused?tr('Pauza','Paused'):!pixels?tr('Bez podglądu','No preview'):'Eco';
-  put('miniState',info+' · '+Math.round(state.brightness*100/255)+'%');
+  const shown=editing?Number($('brightness').value):state.brightness;
+  put('miniState',(editing?tr('Podgląd','Preview'):info)+' · '+Math.round(shown*100/255)+'%');
   label($('miniReturn'),tr('Wróć do matrycy','Back to matrix')+' · '+$('miniName').textContent+' · '+$('miniState').textContent);
   icon($('miniPause'),$('pauseButton').dataset.drawn);
   for(const [id,source] of [['miniPrev','previous'],['miniPause','pauseButton'],['miniNext','next']]){
@@ -2998,7 +3446,7 @@ const workshop=(()=>{
     if(!playing)phase=text?14:selected;
     for(const id of ['pixelTools','artActions','frameStrip','addFrame','deleteFrame'])$(id).hidden=text;
     $('textSamples').hidden=$('textTools').hidden=!text;
-    all('[data-kind]').forEach(b=>pressed(b,b.dataset.kind===kind));
+    all('.creator [data-kind]').forEach(b=>pressed(b,b.dataset.kind===kind));
     all('[data-brush]').forEach(b=>pressed(b,b.dataset.brush===brush));
     all('[data-scale]').forEach(b=>pressed(b,Number(b.dataset.scale)===scale));
     pressed($('mirror'),mirror);
@@ -3052,7 +3500,7 @@ const workshop=(()=>{
     stop();brush=b.dataset.brush;if(!paintIndex&&brush!=='erase')paintIndex=1;draw();
   });
   all('[data-scale]').forEach(b=>b.onclick=()=>{stop();scale=Number(b.dataset.scale);draw()});
-  all('[data-kind]').forEach(b=>b.onclick=()=>{
+  all('.creator [data-kind]').forEach(b=>b.onclick=()=>{
     stop();kind=b.dataset.kind;draw();
     if(usingText()){$('message').focus({preventScroll:true});$('message').select()}
   });

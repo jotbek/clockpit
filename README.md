@@ -1,6 +1,6 @@
 # Clockpit
 
-Digital clock, 14 animations and a network address display for a **16x16 RGB NeoPixel matrix**, running on **Raspberry Pi Pico W / Pico 2 W + MicroPython**. Includes a desktop simulator.
+Digital clock, 16 animations and a network address display for a **16×16 RGB NeoPixel matrix**, running on **Raspberry Pi Pico W / Pico 2 W with MicroPython**. Includes a desktop simulator.
 
 ## Desktop simulator
 
@@ -23,7 +23,7 @@ Select an animation from the list or use **Up / Down / Mode**. Speed ranges from
 | Pico supply | VSYS | 39 | +5 V after the main switch |
 | Common ground | GND | 28 | Supply negative and matrix GND |
 
-The button assignments match [clockpit.py](clockpit.py): `plusButton = Pin(13, ...)`, `minusButton = Pin(9, ...)`, and `modeButton = Pin(5, ...)`. All three use `Pin.IN` / `Pin.PULL_UP`; pressing a button shorts its input to GND. GPIO numbers differ from physical header pin numbers. These header connections are the same on Pico W and Pico 2 W.
+These are the default connections for Pico W and Pico 2 W. If your wiring differs, set `button_pins` in **+, −, Mode** order and `ledControlPin` in [clockpit.py](clockpit.py). Use GPIO numbers, which differ from physical pin numbers. The three inputs use internal pull-ups. Pressing a button connects it to ground. The [wiring guide](docs/wiring.md#firmware-connections) covers custom assignments and the separate GP5 recovery input.
 
 Two English diagrams show the same firmware connections and a main switch that powers both the Pico and matrix. Each diagram includes physical pin numbers and a connection reference.
 
@@ -82,7 +82,13 @@ Startup synchronizes the RTC through NTP, then disables Wi-Fi unless the optiona
 
 The optional Polish and English dashboard mirrors the **16 × 16 LED output**, including the clock overlay. Choose Live, Eco or Off, save a PNG, switch animations, or recall brightness and mode from a saved scene. Favorites, scenes, the slideshow and charts run in the browser. The panel also supports Python updates, backups and recovery. Enable it by adding a strong `web_password` to your ignored `secrets.py`. Without one, Wi-Fi turns off after NTP.
 
-Drag the **3D enclosure** to rotate the live matrix. Phones keep a small 3D player in view while you browse. Use **Ctrl+K** to find animations and scenes, tap the brightness percentage to enter an exact level, or select a performance tile to see recent measurements. In **[Pixel Studio](docs/web-panel.md#pixel-studio)**, turn the current frame or a photo into a four-frame animation, draw from scratch, or scroll a message with Polish letters. Save a GIF locally or send a timed show to the clock. The previous animation resumes even if the browser closes.
+Drag the **3D enclosure** to rotate the live matrix. Phones keep a small 3D player in view while you browse. Preview brightness as you drag the slider, then release to apply. Tap the percentage to enter a precise value. **Ctrl+K** finds animations, saved scenes and tabs.
+
+Open **[Pico](docs/web-panel.md#pico-status)** or tap the temperature beside the time. The interactive 40-pin map highlights the GPIOs your firmware actually uses. Check button presses, chip temperature, Wi-Fi signal, USB power presence and memory without stopping the animation.
+
+![Pico status with example readings and the default wiring](docs/web-panel/pico.png)
+
+In **[Pixel Studio](docs/web-panel.md#pixel-studio)**, turn the current frame or a photo into a four-frame animation, draw from scratch, or scroll a message with Polish letters. Save a GIF locally or send a timed show to the clock. The previous animation resumes even if the browser closes.
 
 ![Drawing a four-frame design in Pixel Studio](docs/web-panel/studio.png)
 
@@ -90,7 +96,7 @@ Drag the **3D enclosure** to rotate the live matrix. Phones keep a small 3D play
 
 ## Controls
 
-Press **Mode** to cycle through:
+Press **Mode** to cycle through the following modes.
 
 | Mode | Up / Down | Display |
 | --- | --- | --- |
@@ -110,7 +116,7 @@ Listed in selection order; names link to source files. GIF previews loop automat
 | [Fire Plasma](animations/mod_fireplasma.py) | Heat-map fire | ![Fire Plasma](docs/animations/FirePlasma.gif) |
 | [Game of Life](animations/mod_gameoflife.py) | Conway's cellular automaton | ![Game of Life](docs/animations/GameOfLife.gif) |
 | [Donut](animations/mod_donut.py) | Rotating shaded 3D torus | ![Donut](docs/animations/Donut.gif) |
-| [Spiral](animations/mod_spiral.py) | Drawing and erasing spiral trails | ![Spiral](docs/animations/Spiral.gif) |
+| [Spiral](animations/mod_spiral.py) | A rotating violet-to-rose ribbon that follows the gallery thumbnail. [With time](docs/animations/SpiralClock.gif) | ![Spiral](docs/animations/Spiral.gif) |
 | [Matrix Rain](animations/mod_matrixrain.py) | Falling green trails | ![Matrix Rain](docs/animations/MatrixRain.gif) |
 | [Ray Bouncer](animations/mod_raybouncer.py) | Bouncing lights and fading trails | ![Ray Bouncer](docs/animations/Bounce.gif) |
 | [Color Vortex](animations/mod_vortex.py) | Rotating colour field | ![Color Vortex](docs/animations/ColorVortex.gif) |
@@ -125,7 +131,7 @@ Listed in selection order; names link to source files. GIF previews loop automat
 | [Tunnel 3D](animations/mod_tunnel.py) | A continuous flight through neon curves, helices, gates and starlight. [With time](docs/animations/TunnelClock.gif) | ![Tunnel](docs/animations/Tunnel.gif) |
 | [Network Address](animations/mod_networkaddress.py) | Last module: scrolling panel URL, or Wi-Fi/panel status | ![Network Address](docs/animations/NetworkAddress.gif) |
 
-Select **Animation + clock** on either 3D scene for ice-blue hours in the top left and amber minutes in the bottom right. The dark margins protect the digits even when the tunnel lights flare. Use **Open portal** on Pulsar or **Boost** on Tunnel from the web panel.
+Select **With clock** on Spiral, Pulsar or Tunnel for ice-blue hours in the top left and amber minutes in the bottom right. The dark margins protect the digits even when the tunnel lights flare. Use **Open portal** on Pulsar or **Boost** on Tunnel from the web panel.
 
 Day Cycle follows Polish local time. Its fixed sunrise/sunset hours default to **06:00 / 18:00**; edit `SUNRISE` / `SUNSET` in the module (seconds since midnight).
 

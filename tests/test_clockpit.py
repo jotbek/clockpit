@@ -1,10 +1,12 @@
 """Desktop regression tests. Run: python -m unittest discover -s tests -v."""
 import ast
 from array import array
+import colorsys
 import contextlib
 import gc
 import importlib
 import io
+import math
 import operator
 from pathlib import Path
 import random
@@ -253,15 +255,35 @@ class ModuleTests(unittest.TestCase):
             for a, b in zip(maze.path, maze.path[1:]):
                 self.assertEqual(abs(a[0] - b[0]) + abs(a[1] - b[1]), 1)
 
-    def test_spiral_complete_path_and_bounded_actors(self):
+    def test_spiral_matches_gallery_geometry_and_colours_across_a_turn(self):
         from animations.mod_spiral import Spiral
         spiral = Spiral(16, 16)
-        self.assertEqual(len(set(spiral.path)), 256)
-        self.assertEqual(set(spiral.path), set(range(256)))
-        for _ in range(100):
-            spiral.spawn_draw()
-            spiral.spawn_erase()
-        self.assertLessEqual(len(spiral.actors), 4)
+        frame, polar = spiral.frame, spiral.polar
+        self.assertEqual(len(frame) + len(polar) + len(spiral.rows), 1290)
+        for ms in range(0, spiral.PERIOD, 97):
+            spiral.elapsed = ms
+            spiral._advance(0)
+            self.assertIs(spiral.frame, frame)
+            self.assertIs(spiral.polar, polar)
+            for x in range(16):
+                for y in range(16):
+                    dx, dy = x - 7.5, y - 7.5
+                    d = math.hypot(dx, dy)
+                    v = (d * 1.45 - math.atan2(dy, dx) + ms * .002 + 8) % math.tau
+                    i = 3 * (16 * x + y)
+                    rgb = frame[i:i + 3]
+                    # Two rounded 8-bit phases can shift a hard edge by one step.
+                    if d >= 7.7 or 2.8 + .03 < v < math.tau - .03:
+                        self.assertFalse(any(rgb))
+                    elif .03 < v < 2.8 - .03:
+                        expected = colorsys.hls_to_rgb((280 + 10 * d) / 360, .74 - .1 * v, .94)
+                        for val, channel in zip(rgb, expected):
+                            self.assertLessEqual(abs(val - 255 * channel), 5)
+            clean = bytes(frame)
+            spiral.draw_corner_clock((2026, 12, 27, 16, 39, 20))
+            self.assertNotEqual(clean, frame)
+            spiral._advance(0)
+            self.assertEqual(clean, frame)
 
     def test_bounce_active_pixels_remain_unique_and_bounded(self):
         from animations.mod_raybouncer import Bounce
